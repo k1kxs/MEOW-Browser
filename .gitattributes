@@ -1,2 +1,5 @@
 *.patch text eol=lf
 *.sh text eol=lf
+
+# Release manifests verify the exact distributed patch bytes.
+native/chromium/*.patch -text

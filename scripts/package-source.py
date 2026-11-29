@@ -24,7 +24,7 @@ for directory in ('src', 'ui', 'assets', 'native', 'scripts', 'test', 'docs'):
                      or file.name in ('live-proxy-check.cjs', 'inspect-chromium-audio.py'))))
 files.extend(root / name for name in ('package.json', 'package-lock.json',
              'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'engine-provenance.json',
-             'orbit-engine-manifest.json', '.gitignore'))
+             'orbit-engine-manifest.json', '.gitattributes', '.gitignore'))
 files.extend(root / 'manager' / name for name in ('publisher.cjs', 'verify-publisher.ps1'))
 chromium_manifest = root / 'orbit-chromium-manifest.json'
 if chromium_manifest.is_file():
