@@ -1,47 +1,50 @@
 {
-  "application": "Orbit Browser",
-  "applicationVersion": "0.5.69",
-  "engineFamily": "Camoufox / Gecko",
-  "launcherPackage": "camoufox@0.5.9",
-  "playwrightVersion": "1.62.0",
-  "release": "v158.0.1-beta.41",
-  "source": "https://github.com/daijro/camoufox/tree/v158.0.1-beta.41",
-  "asset": "https://github.com/daijro/camoufox/releases/download/v158.0.1-beta.41/camoufox-158.0.1-beta.41-win.x86_64.zip",
-  "assetSha256": "2644bd14f1cc345c768f6a70b576bcc87eb3d0bf0df54856d6fe0bbc3027515f",
-  "engineModifiedByOrbit": true,
-  "license": "MPL-2.0",
-  "managedEngine": {
-    "id": "orbit-0.5.0",
-    "firefoxVersion": "158.0.1",
-    "internalRelease": "beta.34",
-    "sourceCommit": "c3ad3bf2c3c6e93225aa6587246c8b70f9314664",
-    "manifest": "orbit-engine-manifest.json",
-    "patches": [
-      "native/canvas/orbit-gecko-2d.patch",
-      "native/orbit-gecko-identity.patch"
-    ],
-    "license": "MPL-2.0",
-    "scope": "Independently implemented Canvas, geometry, float upload and oscillator transforms; not full Octium parity"
-  },
+  "application": "MEOW Browser",
+  "applicationVersion": "0.6.1",
+  "defaultEngine": "chromium",
   "chromiumEngine": {
     "id": "orbit-chromium-157.0.8103.51-9f912a0608a9",
     "upstreamVersion": "157.0.8103.51",
     "sourceCommit": "653674df293788cf4932c40d914e9e15b41a2d31",
+    "source": "https://chromium.googlesource.com/chromium/src/+/653674df293788cf4932c40d914e9e15b41a2d31",
+    "dependencies": "https://chromium.googlesource.com/chromium/src/+/653674df293788cf4932c40d914e9e15b41a2d31/DEPS",
     "manifest": "orbit-chromium-manifest.json",
-    "license": "BSD-3-Clause and bundled third-party notices (native/chromium/UPSTREAM-NOTICES.txt)",
+    "license": "BSD-3-Clause for Chromium, with separate terms for bundled components",
+    "notices": "Chromium-157.0.8103.51-NOTICES.html",
     "patches": [
       "native/chromium/orbit-blink-identity.patch",
       "native/chromium/orbit-blink-device-identity.patch",
       "native/chromium/orbit-blink-timezone.patch",
-      "native/chromium/orbit-geolocation.patch",
       "native/chromium/orbit-profile-renderer-startup.patch",
+      "native/chromium/orbit-geolocation.patch",
       "native/chromium/orbit-blink-screen-identity.patch",
       "native/chromium/orbit-blink-fonts.patch",
       "native/chromium/orbit-blink-media-devices.patch",
-      "native/chromium/orbit-blink-webgl-limits.patch",
-      "native/chromium/orbit-synthetic-cameras.patch"
+      "native/chromium/orbit-blink-webgl-limits.patch"
     ],
-    "scope": "Independently implemented geometry, WebGL typed-array upload copies, 8-bit Canvas readback, basic-waveform sample-rate offset, CPU/memory, timezone, geolocation and screen/WebGL string overrides and WebRTC mode policy; not full Octium parity",
-    "provenance": "Upstream Chromium sources plus independent Orbit patches; no Octo or Octium proprietary source is used"
+    "patchTool": "scripts/apply-release-chromium-patches.py"
+  },
+  "playwrightVersion": "1.62.0",
+  "optionalGeckoEngine": {
+    "family": "Camoufox / Gecko",
+    "launcherPackage": "camoufox@0.5.9",
+    "release": "v158.0.1-beta.41",
+    "source": "https://github.com/daijro/camoufox/tree/v158.0.1-beta.41",
+    "upstreamAsset": "https://github.com/daijro/camoufox/releases/download/v158.0.1-beta.41/camoufox-158.0.1-beta.41-win.x86_64.zip",
+    "upstreamAssetSha256": "2644bd14f1cc345c768f6a70b576bcc87eb3d0bf0df54856d6fe0bbc3027515f",
+    "license": "MPL-2.0",
+    "managedBuild": {
+      "id": "orbit-0.5.0",
+      "firefoxVersion": "158.0.1",
+      "internalRelease": "beta.34",
+      "sourceCommit": "c3ad3bf2c3c6e93225aa6587246c8b70f9314664",
+      "manifest": "orbit-engine-manifest.json",
+      "patches": [
+        "native/canvas/orbit-gecko-2d.patch",
+        "native/orbit-gecko-identity.patch"
+      ],
+      "license": "MPL-2.0",
+      "scope": "Canvas, geometry, float upload and oscillator transforms"
+    }
   }
 }
