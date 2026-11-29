@@ -12,7 +12,7 @@ Use the source archive beside the installer for the application, native patches 
 
 Electron 45.3.3 is MIT-licensed and includes Chromium, Node.js and other components with separate licenses. `LICENSE.electron.txt` and `LICENSES.chromium.html` are installed next to `MEOW Browser.exe`. The release tag supplies the Electron source and its dependency pins. [Electron 45.3.3](https://github.com/electron/electron/tree/v45.3.3)
 
-The application uses these npm packages in its runtime. The source archive includes `package-lock.json` with versions, registry locations and integrity hashes. Packaged dependency notices are under `node_modules` inside `resources/app.asar`.
+The application uses these npm packages in its runtime. The source archive includes `package-lock.json` with versions, registry locations and integrity hashes. The downloadable notices also collect licenses for the JavaScript runtime packages and native module dependencies. Packaged dependency notices are under `node_modules` inside `resources/app.asar`.
 
 | Component | License and source |
 | --- | --- |
@@ -22,7 +22,7 @@ The application uses these npm packages in its runtime. The source archive inclu
 | fpgen-js 1.3.0 | Apache-2.0. See its `NOTICE` for port credits. [Exact source](https://github.com/JWriter20/fpgen-js/tree/27552e6d4cbb5ed87806c620f79ff6e182b5aa38) |
 | proxy-chain 3.0.3 and https-proxy-agent 9.1.0 | Apache-2.0 and MIT, respectively. [proxy-chain distribution](https://registry.npmjs.org/proxy-chain/-/proxy-chain-3.0.3.tgz) · [https-proxy-agent distribution](https://registry.npmjs.org/https-proxy-agent/-/https-proxy-agent-9.1.0.tgz) |
 | impit and impit-win32-x64-msvc 0.14.9 | Apache-2.0. The same upstream release provides the JavaScript and Windows native module. [License and source](https://github.com/apify/impit/blob/a900150bb4ce87829009c35d637e5b1f8115a443/LICENSE.md) |
-| proxy-agent-negotiate 1.1.0 | MIT, Nathan Rajlich. The MIT license is included in the distribution under `node_modules/agent-base/LICENSE`. [Package at release tag](https://github.com/TooTallNate/proxy-agents/tree/04af2dd5365059650ad7209cc46457adca9b5ecb/packages/negotiate) |
+| proxy-agent-negotiate 1.1.0 | MIT, Nathan Rajlich. The MIT license is included in the distribution under `node_modules/agent-base/LICENSE`. [Package at release tag](https://github.com/TooTallNate/proxy-agents/tree/b7e5f7ccce1a3ac5b339cc4c587974e8989cbc16/packages/negotiate) |
 | language-subtag-registry 0.3.23 | CC0-1.0 for the JSON registry. [Exact source and dedication](https://github.com/mattcg/language-subtag-registry/tree/1e7d67e7f9646f47f0766a04b08522f7df59e932) |
 | python-random 1.0.0 | PSF-2.0 and BSD-3-Clause. See the package's `NOTICE` and license. [Distribution](https://registry.npmjs.org/python-random/-/python-random-1.0.0.tgz) |
 

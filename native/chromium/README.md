@@ -44,10 +44,10 @@ Compiler, SDK and MIDL versions can change the resulting binary bytes. The Windo
 
 ## Credits
 
-The profile engine includes the Chromium BSD license as `CHROMIUM-LICENSE.txt`. Download `Chromium-157.0.8103.51-NOTICES.html` beside the installer for the third-party credits. To generate this document from the matching synchronized checkout, run the following command from Chromium `src`.
+The profile engine includes the Chromium BSD license as `CHROMIUM-LICENSE.txt`. Download `Chromium-157.0.8103.51-NOTICES.html` beside the installer for the third-party credits. To generate the Chromium credits used in this document, run the following command from the matching synchronized Chromium `src` checkout. The release document also carries notices from the Windows build graph, supplemental component license files and the application dependencies.
 
 ```powershell
-python tools/licenses/licenses.py credits --target-os=win Chromium-157.0.8103.51-NOTICES.html
+python tools/licenses/licenses.py credits --target-os=win chromium-checkout-credits.html
 ```
 
 Electron's `LICENSE.electron.txt` and `LICENSES.chromium.html` accompany the installed desktop runtime. See the [application's third-party notices](../../THIRD_PARTY_NOTICES.md) for the remaining dependencies.
