@@ -4,7 +4,7 @@ The original MEOW Browser application code is licensed under AGPL-3.0-only. Upst
 
 ## Profile Chromium
 
-The bundled browser is built from Chromium 157.0.8103.51, commit `653674df293788cf4932c40d914e9e15b41a2d31`, with nine local patches. Its archive preserves the Chromium BSD-3-Clause license as `CHROMIUM-LICENSE.txt`. Download **Chromium-157.0.8103.51-NOTICES.html** alongside the installer for the notices and license texts of Chromium's third-party components. The bundled profile-engine ZIP's SHA-256 is `7254f29fc466fc0724c074f99dbb7eb1138fc57ff4f753f65a0116784ac527e9`. [Chromium license at this revision](https://chromium.googlesource.com/chromium/src/+/653674df293788cf4932c40d914e9e15b41a2d31/LICENSE)
+The bundled browser is built from Chromium 157.0.8103.51, commit `653674df293788cf4932c40d914e9e15b41a2d31`, with nine local patches. Its archive preserves the Chromium BSD-3-Clause license as `CHROMIUM-LICENSE.txt`. Download **Chromium-157.0.8103.51-NOTICES.html** alongside the installer for the notices and license texts of Chromium's third-party components. The bundled profile-engine ZIP's SHA-256 is `7254f29fc466fc0724c074f99dbb7eb1138fc57ff4f753f65a0116784ac527e9`. [Download the profile-engine notices](https://github.com/k1kxs/MEOW-Browser/releases/download/v0.6.1/Chromium-157.0.8103.51-NOTICES.html) · [Chromium license at this revision](https://chromium.googlesource.com/chromium/src/+/653674df293788cf4932c40d914e9e15b41a2d31/LICENSE)
 
 Use the source archive beside the installer for the application, native patches and patch tool. A complete Chromium checkout uses the upstream commit and its pinned DEPS. This includes the Chromium fork of FFmpeg, whose credits identify LGPL-2.1-or-later and additional file-specific terms. The native build instructions cover obtaining, patching and rebuilding the engine with its libraries. [Build instructions and source locations](native/chromium/README.md) · [Exact FFmpeg source and credits](https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/5c85ff666b3434d9323b83437f910ad8431ab7c9/CREDITS.chromium)
 
@@ -25,6 +25,8 @@ The application uses these npm packages in its runtime. The source archive inclu
 | proxy-agent-negotiate 1.1.0 | MIT, Nathan Rajlich. The MIT license is included in the distribution under `node_modules/agent-base/LICENSE`. [Package at release tag](https://github.com/TooTallNate/proxy-agents/tree/04af2dd5365059650ad7209cc46457adca9b5ecb/packages/negotiate) |
 | language-subtag-registry 0.3.23 | CC0-1.0 for the JSON registry. [Exact source and dedication](https://github.com/mattcg/language-subtag-registry/tree/1e7d67e7f9646f47f0766a04b08522f7df59e932) |
 | python-random 1.0.0 | PSF-2.0 and BSD-3-Clause. See the package's `NOTICE` and license. [Distribution](https://registry.npmjs.org/python-random/-/python-random-1.0.0.tgz) |
+
+The remaining runtime packages include MIT-licensed dependencies, BSD-3-Clause `tiny-lru`, 0BSD `tslib`, BlueOak-1.0.0 `sax` and ISC `yaml`. Their package directories contain the corresponding license files. [Runtime dependency versions and package integrity](package-lock.json)
 
 ## Interface assets
 
