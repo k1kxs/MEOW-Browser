@@ -1,0 +1,26 @@
+node_modules/
+dist/
+test-results/
+test-results-*/
+__pycache__/
+*.pyc
+.env
+.env.*
+*.pfx
+*.p12
+*.log
+research/tools/
+research/octo/*-disassembly.txt
+verify-*/
+data-verify-*/
+observe-verify-*/
+manual-verify-*/
+orbit-data-verify-*/
+
+# Local research, browser profiles and QA output
+research/
+.env.local
+*.enc
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

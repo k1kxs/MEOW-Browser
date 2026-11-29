@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "orbit-0.5.0",
+  "version": "158.0.1-beta.34+orbit.0.5.0",
+  "archiveSha256": "6237899fc64038cbad86e8b7b82105fe59844159f85f93d3c0075750f329cf3c",
+  "files": {
+    "camoufox.exe": "c2a1c949508ec2d1bcdbd4fa2358065a35de88270b6dffbfeb84bc091343e748",
+    "xul.dll": "238fc692ac415e668ccf16c530c7ae94b778c708f7bb7b0a691c679fb99825a0",
+    "properties.json": "6b604986c51a12e95442eab7ad97e29b3bec54d49f184fcb3d3db33ea5071f6f",
+    "application.ini": "4557162feaf1d7c14632de3f5dc81418719c0131bc0bec9eca6ef5bf0002a268"
+  },
+  "sourceCommit": "c3ad3bf2c3c6e93225aa6587246c8b70f9314664",
+  "patches": {
+    "native\\canvas\\orbit-gecko-2d.patch": "3580baee5d806983680ecdd398ab4bd00f7e525d7be8244ab80a6798d0a3e6b0",
+    "native\\orbit-gecko-identity.patch": "5511210d423cc415727301ee8db2a2f23c9af7bbbeb36ed681f08e9a17f57c93"
+  },
+  "probes": [
+    {
+      "checks": 559,
+      "xulSha256": "238fc692ac415e668ccf16c530c7ae94b778c708f7bb7b0a691c679fb99825a0"
+    },
+    {
+      "checks": 359,
+      "xulSha256": "238fc692ac415e668ccf16c530c7ae94b778c708f7bb7b0a691c679fb99825a0"
+    }
+  ]
+}

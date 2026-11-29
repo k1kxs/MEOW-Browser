@@ -1,0 +1,79 @@
+{
+  "name": "orbit-profile-browser",
+  "version": "0.6.1",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "repository": "github:k1kxs/MEOW-Browser",
+  "description": "Windows browser with native device identities and authenticated proxies",
+  "main": "src/main.cjs",
+  "author": "Orbit",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "smoke": "node test/smoke.cjs",
+    "smoke:native": "node test/native-smoke.cjs",
+    "smoke:media": "node test/media-runtime.cjs",
+    "smoke:managed-desktop": "node test/managed-desktop.cjs",
+    "smoke:managed-chromium": "node test/managed-chromium-desktop.cjs",
+    "smoke:canvas": "node scripts/probe-built-canvas-matrix.cjs",
+    "smoke:desktop": "node test/app-native.cjs",
+    "smoke:network": "node test/native-network.cjs",
+    "smoke:portable": "node test/portable-smoke.cjs",
+    "review:design": "node test/design-review.cjs",
+    "pack": "electron-builder --win --dir",
+    "build": "node scripts/build-browser.cjs",
+    "build:installer": "node scripts/build-installer.cjs",
+    "build:signed": "node scripts/build-browser.cjs --signed"
+  },
+  "build": {
+    "appId": "local.orbit.browser",
+    "productName": "MEOW Browser",
+    "compression": "store",
+    "afterPack": "./scripts/verify-packed.cjs",
+    "asarUnpack": [
+      "src/expand-engine.ps1",
+      "src/configure-chromium-sandbox.ps1"
+    ],
+    "files": [
+      "src/**",
+      "ui/**",
+      "assets/**",
+      "package.json",
+      "README.md",
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md",
+      "engine-provenance.json",
+      "orbit-engine-manifest.json",
+      "orbit-chromium-manifest.json",
+      "native/**"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "assets/meow.ico",
+      "signExecutable": false
+    },
+    "portable": {
+      "unpackDirName": true,
+      "artifactName": "MEOW-Browser-${version}.exe"
+    }
+  },
+  "dependencies": {
+    "camoufox": "0.5.9",
+    "https-proxy-agent": "^9.1.0",
+    "playwright-core": "1.62.0",
+    "proxy-chain": "^3.0.3"
+  },
+  "overrides": {
+    "minimatch@>=9 <11": "11.0.9"
+  },
+  "devDependencies": {
+    "@babel/generator": "^8.1.2",
+    "@babel/parser": "^8.1.2",
+    "@babel/traverse": "^8.1.2",
+    "@electron/asar": "3.4.1",
+    "@fontsource/manrope": "^5.3.0",
+    "@phosphor-icons/core": "^2.1.1",
+    "electron": "^45.3.3",
+    "electron-builder": "^26.18.0"
+  }
+}

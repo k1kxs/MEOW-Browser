@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Профили MEOW Browser.">
+  <title>MEOW Browser</title><script src="theme.js"></script><link rel="stylesheet" href="../assets/fonts.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="meow.css">
+</head>
+<body>
+  <a class="skip-link" href="#workspace-main">Перейти к профилям</a>
+  <header class="topbar">
+    <div class="brand" aria-label="MEOW Browser"><div class="wordmark" aria-hidden="true"><img class="yarn-letters" src="../assets/meow-yarn.webp" alt=""><img class="resting-cat" src="../assets/meow-resting.webp" alt=""></div><strong>MEOW Browser</strong><span id="app-version"></span></div>
+    <nav class="workspace-nav" aria-label="Разделы MEOW Browser">
+      <a class="current-section" href="#workspace-main" aria-current="page"><span data-icon="squares-four"></span><span>Профили</span></a>
+      <button id="open-trash" class="quiet-button" aria-label="Корзина профилей" title="Корзина профилей"><span data-icon="trash-simple"></span><span>Корзина</span></button>
+      <button id="proxy-catalog" class="quiet-button" aria-label="Прокси" title="Прокси"><span data-icon="plugs-connected"></span><span>Прокси</span></button>
+      <button id="templates-button" class="quiet-button" aria-label="Шаблоны" title="Шаблоны"><span data-icon="squares-four"></span><span>Шаблоны</span></button>
+    </nav>
+    <div class="topbar-controls">
+      <button class="quiet-button" id="engine-menu" popovertarget="engines"><i id="engine-indicator"></i>Движки</button>
+      <section id="engines" popover aria-label="Движки браузера">
+        <strong>Движки</strong>
+        <div class="engine-entry" id="chromium-entry" hidden><span>Orbit Chromium</span><small id="chromium-status"></small><button id="install-chromium" class="secondary" hidden>Установить Chromium из ZIP</button></div>
+        <details id="other-engines"><summary>Дополнительные движки</summary>
+          <div class="engine-entry"><span>Camoufox</span><small id="engine-status">Проверяем…</small><button id="install-engine" class="secondary" hidden>Установить Camoufox</button></div>
+          <div class="engine-entry"><span>Orbit Engine</span><small id="managed-status">Проверяем…</small><button id="install-orbit" class="secondary" hidden>Установить Orbit Engine из ZIP</button></div>
+        </details>
+      </section>
+      <button id="data-folder" class="icon-button" aria-label="Открыть хранилище" title="Хранилище"><span data-icon="folder-open"></span></button>
+      <button id="shortcuts" class="icon-button" aria-label="Горячие клавиши" title="Горячие клавиши"><span data-icon="keyboard"></span></button>
+      <label class="theme-select" title="Тема интерфейса"><span class="theme-icon" aria-hidden="true" data-icon="circle-half"></span><select id="theme" aria-label="Тема интерфейса"><option value="light">Светлая</option><option value="dark">Тёмная</option><option value="system">Как в системе</option></select></label>
+    </div>
+  </header>
+  <main id="workspace-main" tabindex="-1">
+    <section class="page">
+      <div class="page-heading"><h1>Профили</h1><div class="page-actions"><button class="quiet-button" id="import-profiles" title="Импорт настроек из JSON">Импорт</button><button class="primary" id="create" disabled aria-label="Новый профиль" title="Новый профиль"><span data-icon="plus"></span><span class="create-label">Новый профиль</span></button></div></div>
+      <section id="engine-preparation" aria-label="Подготовка браузера">
+        <span id="preparation-message" role="status">Проверяем компоненты браузера…</span>
+        <button id="retry-preparation" class="secondary" hidden>Повторить подготовку</button>
+      </section>
+      <section id="due-reminder" aria-label="Напоминание о задаче" hidden>
+        <div role="status"><strong id="due-task-name"></strong><span id="due-task-profile"></span></div>
+        <button class="quiet-button" id="show-due-task">Показать</button>
+        <button class="quiet-button" id="snooze-task">Через час</button>
+        <button class="secondary" id="complete-due-task">Выполнено</button>
+      </section>
+      <div id="folder-tabs" role="group" aria-label="Быстрый выбор папки" hidden></div>
+      <div class="toolbar">
+        <div class="filter-tabs" role="group" aria-label="Фильтры профилей">
+          <button id="all-profiles" data-filter="all" class="selected" aria-pressed="true">Все <b id="nav-count">0</b></button>
+          <button id="running-filter" data-filter="running" aria-pressed="false">В работе <b id="running-count">0</b></button>
+          <button id="stopped-filter" data-filter="stopped" aria-pressed="false">Остановлены <b id="stopped-count">0</b></button>
+          <button id="proxy-filter" data-filter="proxy" aria-pressed="false">С прокси <b id="proxy-count">0</b></button>
+        </div>
+        <div class="search"><span data-icon="magnifying-glass"></span><input id="search" type="search" placeholder="Поиск профилей" title="Поиск по имени, ID, тегу, прокси или заметке" aria-label="Поиск профилей"><kbd>/</kbd></div>
+        <button class="quiet-button" id="tag-filter" popovertarget="tag-filters" disabled>Теги<span id="tag-count"></span></button>
+        <select id="task-filter" aria-label="Фильтр по задачам" hidden>
+          <option value="">Все задачи</option><option value="upcoming">Предстоящие</option>
+          <option value="due">Срок наступил</option><option value="done">Выполненные</option>
+          <option value="none">Без задач</option>
+        </select>
+        <section id="tag-filters" popover aria-label="Фильтр по тегам">
+          <input id="tag-search" type="search" placeholder="Найти тег" aria-label="Найти тег" hidden>
+          <div id="tag-options"></div>
+          <p id="tag-no-results" hidden>Теги не найдены</p>
+          <button class="quiet-button" id="clear-tags" disabled>Сбросить теги</button>
+        </section>
+        <button class="quiet-button" id="folder-filter" popovertarget="folder-filters"><span data-icon="folder-open"></span><span id="folder-label">Все папки</span></button>
+        <section id="folder-filters" popover aria-label="Папки профилей">
+          <input id="folder-search" type="search" placeholder="Найти папку" aria-label="Найти папку" hidden>
+          <div id="folder-options"></div>
+          <p id="folder-no-results" hidden>Папки не найдены</p>
+          <button class="quiet-button" id="new-folder"><span data-icon="plus"></span>Новая папка</button>
+        </section>
+        <button class="icon-button refresh-button" id="reset-profile-filters" aria-label="Сбросить поиск и фильтры" title="Сбросить поиск и фильтры" hidden><span data-icon="x"></span></button>
+        <span id="filter-label" class="sr-only">Все профили</span>
+        <button class="icon-button refresh-button" id="columns-menu" popovertarget="columns-panel" aria-label="Столбцы профилей" title="Столбцы профилей"><span data-icon="sliders-horizontal"></span></button>
+        <section id="columns-panel" popover aria-label="Столбцы таблицы">
+          <button class="quiet-button" id="technical-layout">Вид «Движок и состояние»</button>
+          <label class="tag-option"><input type="checkbox" id="compact-rows">Компактные строки</label>
+          <label class="tag-option"><input type="checkbox" value="engine" checked>Движок</label>
+          <label class="tag-option"><input type="checkbox" value="proxy" checked>Прокси</label>
+          <label class="tag-option"><input type="checkbox" value="location" checked>Язык и часовой пояс</label>
+          <label class="tag-option"><input type="checkbox" value="status" checked>Состояние</label>
+          <label class="tag-option"><input type="checkbox" value="created">Дата создания</label>
+          <label class="tag-option"><input type="checkbox" value="lastStarted">Последний запуск</label>
+          <label class="tag-option"><input type="checkbox" value="folder">Папка</label>
+          <label class="tag-option"><input type="checkbox" value="notes">Заметки</label>
+          <label class="tag-option"><input type="checkbox" value="tags">Теги</label>
+          <label class="tag-option"><input type="checkbox" value="tasks">Задачи</label>
+          <button class="quiet-button" id="reset-columns" disabled>Сбросить настройки столбцов</button>
+        </section>
+        <button class="icon-button refresh-button" id="refresh" aria-label="Обновить профили" title="Обновить"><span data-icon="arrows-clockwise"></span></button>
+      </div>
+      <div id="active-tag-filters" role="group" aria-label="Выбранные теги" hidden></div>
+      <div class="table-wrap">
+        <table id="profile-table"><thead><tr>
+          <th><span class="profile-check"><input id="select-visible" type="checkbox" aria-label="Выбрать видимые профили"><button class="sort-column" data-sort="name">Профиль<span data-icon="arrow-down"></span></button></span></th>
+          <th data-column="engine"><button class="sort-column" data-sort="engine">Движок<span data-icon="arrow-down"></span></button></th>
+          <th data-column="proxy"><button class="sort-column" data-sort="proxy">Прокси<span data-icon="arrow-down"></span></button></th>
+          <th data-column="location"><button class="sort-column" data-sort="location">Язык и часовой пояс<span data-icon="arrow-down"></span></button></th>
+          <th data-column="status"><button class="sort-column" data-sort="status">Состояние<span data-icon="arrow-down"></span></button></th>
+          <th data-column="created" hidden><button class="sort-column" data-sort="created">Дата создания<span data-icon="arrow-down"></span></button></th>
+          <th data-column="lastStarted" hidden><button class="sort-column" data-sort="lastStarted">Последний запуск<span data-icon="arrow-down"></span></button></th>
+          <th data-column="folder" hidden><button class="sort-column" data-sort="folder">Папка<span data-icon="arrow-down"></span></button></th>
+          <th data-column="notes" hidden><button class="sort-column" data-sort="notes">Заметки<span data-icon="arrow-down"></span></button></th>
+          <th data-column="tags" hidden><button class="sort-column" data-sort="tags">Теги<span data-icon="arrow-down"></span></button></th>
+          <th data-column="tasks" hidden><button class="sort-column" data-sort="tasks">Задачи<span data-icon="arrow-down"></span></button></th>
+          <th scope="col">Действия</th>
+        </tr></thead><tbody id="rows"></tbody></table>
+        <div id="loading" class="loading-state" role="status">Загружаем профили…</div>
+        <div id="empty" class="empty" hidden><img class="folder-art" src="../assets/meow-folder.svg" alt="" width="216" height="128"><h2>Профилей пока нет</h2><button class="secondary" id="create-empty" disabled>Создать профиль</button><button id="clear-filters" class="quiet-button" hidden>Сбросить поиск и фильтры</button></div>
+      </div>
+      <nav id="profile-pages" aria-label="Страницы профилей" hidden>
+        <span id="page-range" aria-live="polite"></span>
+        <select id="page-size" aria-label="Профилей на странице"><option value="10">По 10</option><option value="25">По 25</option><option value="50">По 50</option><option value="100">По 100</option></select>
+        <button class="quiet-button" id="prev-page" aria-label="Предыдущая страница">Назад</button>
+        <select id="page-number" aria-label="Перейти на страницу" title="Перейти на страницу" hidden></select>
+        <button class="quiet-button" id="next-page" aria-label="Следующая страница">Далее</button>
+      </nav>
+      <div class="selection-bar" id="selection-bar" hidden>
+        <output id="selection-count"></output>
+        <button class="quiet-button" id="selection-move"><span data-icon="folder-open"></span>В папку</button>
+        <button class="quiet-button" id="selection-tags">Изменить теги</button>
+        <button class="quiet-button" id="selection-task">Создать задачу</button>
+        <button class="quiet-button" id="selection-proxy">Прокси</button>
+        <button class="quiet-button" id="export-profiles" title="Экспорт настроек в JSON">Экспорт</button>
+        <button class="quiet-button" id="selection-trash">В корзину</button>
+        <button class="icon-button" id="selection-clear" aria-label="Снять выделение"><span data-icon="x"></span></button>
+      </div>
+    </section>
+  </main>
+  <dialog id="editor">
+    <form id="profile-form">
+      <div class="dialog-head"><div><h2 class="heading-5" id="editor-title">Новый профиль</h2></div><button type="button" id="close-editor" class="icon-button" aria-label="Закрыть"><span data-icon="x"></span></button></div>
+      <div class="tabs" role="tablist" aria-label="Настройки профиля"><button type="button" role="tab" data-tab="general" class="selected"><span data-icon="squares-four"></span>Основное</button><button type="button" role="tab" data-tab="proxy"><span data-icon="globe"></span>Подключение</button><button type="button" role="tab" data-tab="environment"><span data-icon="sliders-horizontal"></span>Окружение</button></div>
+      <div class="editor-layout"><div class="form-body">
+        <section data-panel="general"><label>Название профиля<input name="name" required maxlength="100" placeholder="Например, YouTube · Основной"></label><label>Движок<select name="engine"><option value="chromium" hidden>Orbit Chromium</option><option value="native">Firefox (Camoufox или Orbit Engine)</option><option value="chrome">Chrome — совместимость, без подмены отпечатка</option></select></label><label>Стартовые страницы<textarea name="startUrl" rows="2" placeholder="По одному адресу на строку"></textarea></label><label>Папка<select name="folderId"></select></label><label>Теги<input name="tags" placeholder="YouTube, обзоры, основной"></label><label>Заметки<textarea name="notes" rows="3" placeholder="Что нужно помнить об этом профиле"></textarea></label></section>
+        <section data-panel="proxy" hidden><label>Из каталога<select name="catalogProxyId"><option value="">Ввести вручную</option></select></label><div class="hint">Прокси используется всем браузером этого профиля. При ошибке соединение через него не переключается на прямое.</div><label>Быстрое заполнение<input name="proxyPaste" type="password" autocomplete="off" placeholder="host:port:login:password или socks5://login:password@host:port"></label><button type="button" id="parse-proxy" class="secondary">Распознать строку</button><p class="muted">Поддерживаются домены, IPv4 и IPv6 в квадратных скобках.</p><label class="checkbox"><input type="checkbox" name="proxyEnabled"> Использовать прокси</label><div id="proxy-fields"><div class="form-grid"><label>Протокол<select name="protocol"><option value="http">HTTP</option><option value="https">HTTPS</option><option value="socks5">SOCKS5</option></select></label><label>Порт<input name="port" type="number" min="1" max="65535" placeholder="8000"></label></div><label>Адрес сервера<input name="host" placeholder="proxy.example.com, 192.0.2.1 или 2001:db8::1"></label><div class="form-grid"><label>Логин<input name="username" autocomplete="off"></label><label>Пароль<input name="password" type="password" autocomplete="new-password" placeholder="Пароль прокси"></label></div><small class="muted">Проверка IP доступна в списке после сохранения. Запрос отправляется на api.ipify.org через ваш прокси.</small></div></section>
+        <section data-panel="environment" hidden><label>Язык / локаль<select name="locale"><option value="ru-RU">Русский · ru-RU</option><option value="en-US">English · en-US</option><option value="en-GB">English · en-GB</option><option value="de-DE">Deutsch · de-DE</option><option value="es-ES">Español · es-ES</option><option value="pt-BR">Português · pt-BR</option></select></label><label>Часовой пояс<input name="timezone" list="timezones" placeholder="Europe/Moscow"><datalist id="timezones"><option value="Europe/Moscow"><option value="Europe/Berlin"><option value="Europe/London"><option value="America/New_York"><option value="America/Los_Angeles"><option value="Asia/Dubai"><option value="Asia/Tokyo"></datalist></label><label id="auto-geo-setting" class="checkbox"><input name="autoGeo" type="checkbox" checked><span id="auto-geo-label">Подбирать язык и часовой пояс по прокси</span></label><label id="webrtc-setting">WebRTC<select name="webrtc"><option value="proxy">Через прокси, без прямого UDP</option><option value="real">Как в обычном браузере</option></select></label><div id="native-settings"><label>Сборка движка<select name="nativeRuntime"><option value="official">Официальный Camoufox</option><option value="orbit-0.5.0">Orbit 0.5 · собственное ядро</option></select></label><fieldset id="native-noise" hidden><legend>Постоянные параметры профиля</legend><label class="checkbox"><input type="checkbox" name="noise-canvas"> Canvas · изменение пикселей</label><label class="checkbox"><input type="checkbox" name="noise-geometry"> Геометрия · Element и Range</label><label class="checkbox"><input type="checkbox" name="noise-webgl"> WebGL · загрузка Float32/64</label><label class="checkbox"><input type="checkbox" name="noise-audio"> Audio · базовые формы волн</label><p class="hint">Параметры сохраняются с отпечатком. Audio меняет square, sawtooth и triangle. Для постоянного Canvas выберите нативную отрисовку. Сборка закрепляется при создании профиля.</p></fieldset><label>Защита Canvas / WebGL<select name="canvas"><option value="native">Стабильный отпечаток (Orbit)</option><option value="protected">Случайный шум (детектируемый)</option></select></label><div class="hint">Стабильный отпечаток даёт одинаковый Canvas на каждое чтение и не меняется между перезапусками — именно так выглядит обычный браузер. Случайный шум меняет пиксели на каждое чтение: скрывает отпечаток, но легко детектируется страницей. WebRTC отключён, чтобы исключить прямое UDP-соединение.</div><fieldset id="media-settings"><legend>Медиаустройства</legend><label>Режим<select name="mediaMode"><option value="generated">Устройства сохранённого отпечатка</option><option value="manual">Задать количество</option><option value="real">Реальные устройства компьютера</option></select></label><div id="media-counts" class="form-grid" hidden><label>Микрофоны<input type="number" name="mediaMicrophones" min="0" max="5" step="1" value="1" required></label><label>Камеры<input type="number" name="mediaCameras" min="0" max="5" step="1" value="1" required></label><label>Динамики<input type="number" name="mediaSpeakers" min="0" max="5" step="1" value="1" required></label></div><p class="hint">Количество от 0 до 5. Доступ к камере и микрофону сайт запрашивает отдельно. В режиме «Задать количество» ядро предоставляет синтетические устройства; они не передают изображение и звук ваших реальных устройств.</p></fieldset><div id="fingerprint-info" class="fingerprint-info"></div><button type="button" id="reset-identity" class="secondary" hidden>Создать новый отпечаток…</button></div><fieldset id="chromium-settings" hidden>
+      <legend>Отпечаток Chromium</legend>
+      <label class="checkbox"><input type="checkbox" name="chromium-canvas"> Canvas</label>
+      <label class="checkbox"><input type="checkbox" name="chromium-geometry"> Геометрия</label>
+      <label class="checkbox"><input type="checkbox" name="chromium-webgl"> WebGL</label>
+      <label class="checkbox"><input type="checkbox" name="chromium-audio"> Audio</label>
+      <label class="checkbox"><input type="checkbox" name="chromium-device"> Задать CPU и память</label>
+      <div id="chromium-device-values" class="form-grid" hidden>
+        <label>Потоки CPU<input type="number" name="chromium-cpu" min="1" max="256" step="1" required></label>
+        <label>Оперативная память<select name="chromium-memory"><option>2</option><option>4</option><option>8</option><option>16</option><option>32</option></select></label>
+      </div>
+      <label>User-Agent Chrome<input name="chromium-user-agent" maxlength="512" placeholder="157.0.0.0 — версия или полная строка"></label><label>Набор шрифтов профиля<textarea name="chromium-fonts" rows="3" placeholder="По одному названию в строке. Пусто — все системные шрифты"></textarea></label><label>Аргументы запуска<textarea name="chromium-args" rows="2" placeholder="По одному флагу в строке, например --disable-features=AsyncWheelEvents"></textarea></label><label>Расширения профиля<textarea name="chromium-extensions" rows="2" placeholder="Полные пути к папкам распакованных расширений, по одному в строке"></textarea></label><button type="button" class="secondary" id="install-crx">Установить из .crx</button><fieldset id="storage-policy"><legend>Очищать при остановке профиля</legend><label class="checkbox"><input type="checkbox" name="storage-cookies"> Cookies</label><label class="checkbox"><input type="checkbox" name="storage-localStorage"> Local Storage</label><label class="checkbox"><input type="checkbox" name="storage-indexedDB"> IndexedDB</label><label class="checkbox"><input type="checkbox" name="storage-serviceWorkers"> Service Worker и Cache Storage</label><label class="checkbox"><input type="checkbox" name="storage-cache"> Кэш HTTP и кода</label><label class="checkbox"><input type="checkbox" name="storage-history"> История и записи загрузок</label></fieldset><div id="chromium-media-values" class="form-grid"><label>Микрофоны<select name="chromium-media-audioinput"><option value="">Системные</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><label>Динамики<select name="chromium-media-audiooutput"><option value="">Системные</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><label>Камеры<select name="chromium-media-videoinput"><option value="">Системные</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label></div><label class="checkbox"><input type="checkbox" name="chromium-screen"> Задать экран и строки WebGL</label>
+      <div id="chromium-screen-values" hidden>
+        <div class="form-grid">
+          <label>Ширина экрана<input type="number" name="chromium-screen-width" min="1" max="16384" step="1" required></label>
+          <label>Высота экрана<input type="number" name="chromium-screen-height" min="1" max="16384" step="1" required></label>
+          <label>Глубина цвета<select name="chromium-screen-depth"><option>24</option><option>30</option><option>32</option></select></label><label>Масштаб<select name="chromium-screen-scale"><option value="1">100 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option><option value="1.75">175 %</option><option value="2">200 %</option><option value="2.5">250 %</option><option value="3">300 %</option></select></label>
+        </div>
+        <label>Производитель WebGL<input name="chromium-webgl-vendor" maxlength="256"></label>
+        <label>Рендерер WebGL<input name="chromium-webgl-renderer" maxlength="512"></label><div class="form-grid"><label>Лимит текстуры WebGL<input type="number" name="chromium-webgl-max-texture" min="4096" max="32768" step="1"></label><label>Лимит renderbuffer<input type="number" name="chromium-webgl-max-renderbuffer" min="4096" max="32768" step="1"></label><label>Лимит кубической текстуры<input type="number" name="chromium-webgl-max-cube" min="2048" max="16384" step="1"></label></div>
+        <p class="hint">Разрешение сообщается странице, окно профиля открывается внутри него. Строки WebGL заменяют ответы <code>WEBGL_debug_renderer_info</code>.</p>
+      </div><button type="button" class="secondary" id="generate-chromium">Сгенерировать отпечаток</button><p id="chromium-identity-info"></p>
+    </fieldset><div class="hint" id="chrome-hint" hidden>Chrome сохраняет отдельные сессии и использует прокси. Аппаратный отпечаток устройства в этом режиме не подменяется.</div></section>
+      </div></div><div id="form-error" role="alert"></div><div class="dialog-footer"><button type="button" class="secondary" id="cancel">Отмена</button><button type="submit" class="primary" id="save">Создать профиль</button></div>
+    </form>
+  </dialog>
+  <dialog id="check-dialog"><form method="dialog"><header><h2>Проверка профиля</h2><p id="check-subtitle" class="hint"></p></header><div class="table-scroll"><table class="data-table" id="check-table"><thead><tr><th>Параметр</th><th>Ожидается</th><th>Наблюдается</th><th>Итог</th></tr></thead><tbody></tbody></table></div><div id="check-summary" class="hint"></div><div class="dialog-footer"><button type="submit" class="primary">Закрыть</button></div></form></dialog>
+  <dialog id="canvas-migration" aria-labelledby="canvas-migration-title">
+    <form method="dialog">
+      <header><h2 id="canvas-migration-title">Детектируемый режим Canvas</h2>
+        <p class="hint" id="canvas-migration-text"></p></header>
+      <p class="hint">Стабильный режим даёт одинаковый Canvas на каждое чтение и между перезапусками,
+        как у обычного браузера. При переходе движок создаст новый отпечаток этого профиля.</p>
+      <div class="dialog-footer">
+        <button type="button" class="secondary" id="canvas-migration-keep">Оставить как есть</button>
+        <button type="button" class="primary" id="canvas-migration-switch">Перевести на стабильный</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="templates-dialog" aria-labelledby="templates-title">
+    <div class="dialog-head"><h2 id="templates-title">Шаблоны профилей</h2><button class="icon-button" id="close-templates" aria-label="Закрыть шаблоны"><span data-icon="x"></span></button></div>
+    <div id="template-search-wrap" class="folder-dialog-body" hidden><input id="template-search" type="search" aria-label="Поиск шаблонов" placeholder="Название, тег или папка"></div>
+    <p id="templates-empty">Сохраните настройки через меню «⋯» в строке профиля.</p>
+    <ul id="templates-list"></ul>
+  </dialog>
+  <dialog id="template-form-dialog" class="folder-dialog" aria-labelledby="template-form-title">
+    <form id="template-form">
+      <div class="dialog-head"><h2 id="template-form-title"></h2></div>
+      <div class="folder-dialog-body"><label><span id="template-name-label"></span><input name="name" required maxlength="100" autofocus></label><p id="template-error" role="alert" hidden></p></div>
+      <div class="dialog-footer"><button class="quiet-button" id="remove-template" type="button" hidden>Удалить шаблон</button><button class="secondary" id="cancel-template" type="button">Отмена</button><button class="primary" id="submit-template" type="submit"></button></div>
+    </form>
+  </dialog>
+  <dialog id="profile-tasks" class="folder-dialog" aria-labelledby="tasks-title">
+    <div class="dialog-head"><h2 id="tasks-title">Задачи</h2><button id="close-tasks" class="icon-button" aria-label="Закрыть задачи"><span data-icon="x"></span></button></div>
+    <div class="folder-dialog-body"><ul id="task-list"></ul></div>
+    <p id="task-limit" class="folder-dialog-body muted" hidden>В профиле 10 задач. Удалите одну, чтобы добавить новую.</p>
+    <form id="task-form"><div class="folder-dialog-body">
+      <label>Новая задача<input name="title" maxlength="100" required></label>
+      <label>Описание<textarea name="description" maxlength="2000" rows="2"></textarea></label>
+      <div id="task-offsets" role="group" aria-label="Быстрый выбор срока">
+        <button type="button" class="quiet-button" data-minutes="15">Через 15 мин</button>
+        <button type="button" class="quiet-button" data-minutes="60">Через час</button>
+        <button type="button" class="quiet-button" data-minutes="1440">Через 24 часа</button>
+      </div>
+      <label>Дата и время<input name="dueAt" type="datetime-local" required></label>
+      <p id="task-error" role="alert"></p></div>
+      <div class="dialog-footer"><button class="primary" type="submit">Создать задачу</button></div>
+    </form>
+  </dialog>
+  <dialog id="profile-notes" class="folder-dialog" aria-labelledby="notes-title">
+    <form id="notes-form">
+      <div class="dialog-head"><h2 id="notes-title">Заметка профиля</h2></div>
+      <div class="folder-dialog-body"><label><span id="notes-profile-name"></span><textarea name="notes" maxlength="4000" rows="5"></textarea></label><p id="notes-error" role="alert"></p></div>
+      <div class="dialog-footer"><button type="button" class="secondary" id="cancel-notes">Отмена</button><button class="primary" type="submit">Сохранить</button></div>
+    </form>
+  </dialog>
+  <dialog id="rename-profile" class="folder-dialog" aria-labelledby="rename-title">
+    <form id="rename-form">
+      <div class="dialog-head"><h2 id="rename-title">Переименовать профиль</h2></div>
+      <div class="folder-dialog-body"><label>Название профиля<input name="name" required maxlength="100"></label><p id="rename-error" role="alert"></p></div>
+      <div class="dialog-footer"><button type="button" class="secondary" id="cancel-rename">Отмена</button><button class="primary" type="submit">Сохранить</button></div>
+    </form>
+  </dialog>
+  <dialog id="folder-editor" class="folder-dialog" aria-labelledby="folder-editor-title">
+    <form id="folder-form">
+      <div class="dialog-head"><h2 id="folder-editor-title">Новая папка</h2></div>
+      <div class="folder-dialog-body">
+        <label>Название папки<input name="name" required maxlength="20" autofocus></label>
+        <p id="folder-remove-hint" hidden>После удаления папки её профили останутся в общем списке.</p>
+        <p id="folder-error" role="alert"></p>
+      </div>
+      <div class="dialog-footer"><button class="quiet-button" type="button" id="remove-folder" hidden>Удалить папку</button><button class="secondary" type="button" id="cancel-folder">Отмена</button><button class="primary" type="submit">Сохранить</button></div>
+    </form>
+  </dialog>
+  <dialog id="move-profile" class="folder-dialog" aria-labelledby="move-profile-title">
+    <form id="move-form">
+      <div class="dialog-head"><h2 id="move-profile-title">Переместить профиль</h2></div>
+      <div class="folder-dialog-body"><label>Папка<select name="folderId" autofocus></select></label><p id="move-error" role="alert"></p></div>
+      <div class="dialog-footer"><button class="secondary" type="button" id="cancel-move">Отмена</button><button class="primary" type="submit">Переместить</button></div>
+    </form>
+  </dialog>
+  <dialog id="bulk-tags" class="folder-dialog" aria-labelledby="bulk-tags-title">
+    <form id="bulk-tags-form">
+      <div class="dialog-head"><h2 id="bulk-tags-title">Теги выбранных профилей</h2></div>
+      <div class="folder-dialog-body">
+        <label>Действие<select name="mode"><option value="add">Добавить теги</option><option value="remove">Убрать теги</option></select></label>
+        <label>Теги через запятую<input name="tags" required maxlength="300" autofocus></label>
+        <p id="bulk-tags-error" role="alert"></p>
+      </div>
+      <div class="dialog-footer"><button class="secondary" type="button" id="cancel-bulk-tags">Отмена</button><button class="primary" type="submit">Применить</button></div>
+    </form>
+  </dialog>
+  <dialog id="bulk-proxy" class="folder-dialog" aria-labelledby="bulk-proxy-title">
+    <form id="bulk-proxy-form">
+      <div class="dialog-head"><h2 id="bulk-proxy-title">Прокси выбранных профилей</h2></div>
+      <div class="folder-dialog-body"><label>Подключение<select name="proxyId" required autofocus></select></label><p id="bulk-proxy-error" role="alert" hidden></p></div>
+      <div class="dialog-footer"><button class="secondary" type="button" id="cancel-bulk-proxy">Отмена</button><button class="primary" type="submit">Применить</button></div>
+    </form>
+  </dialog>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title"><div class="confirm-icon" data-icon="trash-simple"></div><h2 class="heading-5" id="confirm-title"></h2><p>В корзине можно восстановить настройки и сессии браузера.</p><div class="dialog-footer"><button class="secondary" id="cancel-delete" autofocus>Отмена</button><button class="danger" id="confirm-delete">В корзину</button></div></dialog>
+  <dialog id="profile-history" class="folder-dialog" aria-labelledby="history-title">
+    <div class="dialog-head"><h2 id="history-title">История профиля</h2><form method="dialog"><button class="icon-button" aria-label="Закрыть историю"><span data-icon="x"></span></button></form></div>
+    <div class="folder-dialog-body"><p id="history-created"></p><h3>События за 30 дней</h3><p id="history-empty">Нет записанных событий</p><ul id="history-list"></ul></div>
+  </dialog>
+  <dialog id="trash-dialog" aria-labelledby="trash-title">
+    <div class="dialog-head"><h2 id="trash-title">Корзина профилей</h2><button class="icon-button" id="close-trash" aria-label="Закрыть корзину"><span data-icon="x"></span></button></div>
+    <div id="trash-search-wrap" class="folder-dialog-body" hidden><input id="trash-search" type="search" aria-label="Поиск в корзине" placeholder="Начало названия профиля"></div>
+    <p id="trash-empty">Корзина пуста</p>
+    <ul id="trash-list"></ul>
+    <div id="trash-actions" class="dialog-footer" hidden><button id="restore-all" class="secondary">Восстановить все</button></div>
+  </dialog>
+  <dialog id="shortcuts-dialog" aria-labelledby="shortcuts-title">
+    <div class="dialog-head"><h2 class="heading-5" id="shortcuts-title">Горячие клавиши</h2><button id="close-shortcuts" class="icon-button" aria-label="Закрыть горячие клавиши"><span data-icon="x"></span></button></div>
+    <dl class="shortcut-list">
+      <div><dt>Новый профиль</dt><dd><kbd>Ctrl + N</kbd> или <kbd>Shift + 2</kbd></dd></div>
+      <div><dt>Поиск профиля</dt><dd><kbd>Ctrl + F</kbd>, <kbd>Alt + S</kbd> или <kbd>/</kbd></dd></div>
+      <div><dt>Открыть или закрыть фильтр тегов</dt><dd><kbd>Alt + A</kbd></dd></div>
+      <div><dt>Каталог прокси</dt><dd><kbd>Shift + 4</kbd></dd></div>
+      <div><dt>Шаблоны</dt><dd><kbd>Shift + 5</kbd></dd></div>
+      <div><dt>Обновить список</dt><dd><kbd>Shift + R</kbd></dd></div>
+      <div><dt>Выбрать профили на странице</dt><dd><kbd>Shift + A</kbd></dd></div>
+      <div><dt>Предыдущая страница</dt><dd><kbd>Shift + Z</kbd></dd></div>
+      <div><dt>Следующая страница</dt><dd><kbd>Shift + X</kbd></dd></div>
+      <div><dt>Закрыть окно</dt><dd><kbd>Esc</kbd></dd></div>
+    </dl>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="proxy-catalog-dialog" aria-labelledby="proxy-catalog-title">
+    <div class="dialog-head"><h2 id="proxy-catalog-title" class="heading-5">Каталог прокси</h2>
+      <button id="proxy-catalog-close" class="icon-button" aria-label="Закрыть каталог" data-icon="x"></button></div>
+    <div class="catalog-content">
+      <input id="proxy-catalog-search" type="search" aria-label="Поиск в каталоге прокси" placeholder="Адрес, порт или протокол" hidden>
+      <ul id="proxy-catalog-list" aria-label="Сохранённые прокси"></ul>
+      <form id="proxy-catalog-form">
+        <label>Протокол для строк без схемы<select name="protocol">
+          <option value="http">HTTP</option><option value="https">HTTPS</option><option value="socks5">SOCKS5</option>
+        </select></label>
+        <label>Один прокси на строку<textarea name="text" rows="4" required maxlength="65536"
+          spellcheck="false" autocomplete="off" placeholder="host:port:login:password"></textarea></label>
+        <label class="checkbox"><input id="show-proxy-lines" type="checkbox">Показать введённые строки</label>
+        <p id="proxy-catalog-error" role="alert"></p>
+        <button type="submit" class="primary">Импортировать</button>
+      </form>
+    </div>
+  </dialog>
+  <script src="app.js"></script>
+</body></html>
