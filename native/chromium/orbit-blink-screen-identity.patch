@@ -1,0 +1,206 @@
+--- a/third_party/blink/renderer/platform/orbit_identity.h
++++ b/third_party/blink/renderer/platform/orbit_identity.h
+@@ -4,10 +4,12 @@
+ 
+ #include <cmath>
+ #include <cstdint>
++#include <string>
+ 
+ #include "base/check.h"
+ #include "base/check_op.h"
+ #include "base/json/json_reader.h"
++#include "base/no_destructor.h"
+ #include "third_party/blink/public/common/orbit_device_identity.h"
+ #include "third_party/blink/renderer/platform/orbit_numeric_transforms.h"
+ #include "ui/gfx/geometry/rect_f.h"
+@@ -26,6 +28,14 @@
+   uint32_t canvas_column = 0;
+   uint32_t canvas_candidates = 0;
+   int8_t canvas_delta = 0;
++  // Screen identity: zero width means the profile does not set one.
++  int screen_width = 0;
++  int screen_height = 0;
++  int screen_avail_width = 0;
++  int screen_avail_height = 0;
++  unsigned screen_color_depth = 0;
++  std::string webgl_vendor;
++  std::string webgl_renderer;
+ };
+ 
+ inline IdentityConfig ReadIdentityConfig() {
+@@ -38,7 +48,7 @@
+   CHECK(parsed.has_value());
+   CHECK(parsed->is_dict());
+   const auto& values = parsed->GetDict();
+-  CHECK_EQ(values.size(), 11u);
++  CHECK(values.size() == 11u || values.size() == 18u);
+   auto geometry_enabled = values.FindBool("geometry.enabled");
+   auto geometry_factor = values.FindDouble("geometry.factor");
+   auto audio_enabled = values.FindBool("audio.enabled");
+@@ -75,15 +85,49 @@
+   CHECK(canvas_delta.has_value());
+   CHECK_GE(*canvas_delta, -128);
+   CHECK_LE(*canvas_delta, 127);
+-  return {*geometry_enabled, *geometry_factor, *audio_enabled, *audio_offset,
+-          *webgl_enabled, *webgl_factor, *canvas_enabled,
+-          read_count("canvas.startRow"), read_count("canvas.startColumn"),
+-          read_count("canvas.maxCandidates"), static_cast<int8_t>(*canvas_delta)};
++  IdentityConfig config{*geometry_enabled, *geometry_factor, *audio_enabled,
++                        *audio_offset, *webgl_enabled, *webgl_factor,
++                        *canvas_enabled, read_count("canvas.startRow"),
++                        read_count("canvas.startColumn"),
++                        read_count("canvas.maxCandidates"),
++                        static_cast<int8_t>(*canvas_delta)};
++  if (values.size() == 18u) {
++    const auto read_screen = [&values](const char* name) -> int {
++      auto value = values.FindDouble(name);
++      CHECK(value.has_value());
++      CHECK_GE(*value, 1.0);
++      CHECK_LE(*value, 16384.0);
++      CHECK_EQ(std::trunc(*value), *value);
++      return static_cast<int>(*value);
++    };
++    config.screen_width = read_screen("screen.width");
++    config.screen_height = read_screen("screen.height");
++    config.screen_avail_width = read_screen("screen.availWidth");
++    config.screen_avail_height = read_screen("screen.availHeight");
++    CHECK_LE(config.screen_avail_width, config.screen_width);
++    CHECK_LE(config.screen_avail_height, config.screen_height);
++    const auto depth = values.FindInt("screen.colorDepth");
++    CHECK(depth.has_value());
++    CHECK(*depth == 24 || *depth == 30 || *depth == 32);
++    config.screen_color_depth = static_cast<unsigned>(*depth);
++    const auto* vendor = values.FindString("webgl.vendor");
++    const auto* renderer = values.FindString("webgl.renderer");
++    CHECK(vendor && renderer);
++    CHECK(!vendor->empty() && !renderer->empty());
++    CHECK_LE(vendor->size(), 256u);
++    CHECK_LE(renderer->size(), 512u);
++    config.webgl_vendor = *vendor;
++    config.webgl_renderer = *renderer;
++  }
++  return config;
+ }
+ 
+ inline const IdentityConfig& Config() {
+-  static const IdentityConfig config = ReadIdentityConfig();
+-  return config;
++  // Strings live for the process lifetime; NoDestructor keeps the
++  // destructor out of static teardown and avoids the exit-time warning.
++  static const base::NoDestructor<IdentityConfig> config(
++      ReadIdentityConfig());
++  return *config;
+ }
+ 
+ inline gfx::RectF TransformRectangle(const gfx::RectF& rectangle) {
+--- a/third_party/blink/renderer/core/frame/screen.cc
++++ b/third_party/blink/renderer/core/frame/screen.cc
+@@ -36,6 +36,7 @@
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
+ #include "third_party/blink/renderer/core/page/chrome_client.h"
++#include "third_party/blink/renderer/platform/orbit_identity.h"
+ #include "ui/display/screen_info.h"
+ #include "ui/display/screen_infos.h"
+ 
+@@ -109,6 +110,8 @@
+   if (!DomWindow()) {
+     return unknown_color_depth;
+   }
++  if (orbit_chromium::Config().screen_width > 0)
++    return orbit_chromium::Config().screen_color_depth;
+   return GetScreenInfo().depth == 0
+              ? unknown_color_depth
+              : base::saturated_cast<unsigned>(GetScreenInfo().depth);
+@@ -160,6 +163,9 @@
+   if (!DomWindow()) {
+     return false;
+   }
++  // A profile describes one display, whatever the host reports.
++  if (orbit_chromium::Config().screen_width > 0)
++    return false;
+   auto* context = GetExecutionContext();
+   if (!context->IsFeatureEnabled(
+           network::mojom::PermissionsPolicyFeature::kWindowManagement)) {
+@@ -173,6 +179,14 @@
+   if (!DomWindow())
+     return gfx::Rect();
+   LocalFrame* frame = DomWindow()->GetFrame();
++  const auto& orbit_identity = orbit_chromium::Config();
++  if (orbit_identity.screen_width > 0) {
++    return gfx::Rect(0, 0,
++                     available ? orbit_identity.screen_avail_width
++                               : orbit_identity.screen_width,
++                     available ? orbit_identity.screen_avail_height
++                               : orbit_identity.screen_height);
++  }
+   const display::ScreenInfo& screen_info = GetScreenInfo();
+   gfx::Rect rect = available ? screen_info.available_rect : screen_info.rect;
+   if (frame->GetSettings()->GetReportScreenSizeInPhysicalPixelsQuirk())
+--- a/third_party/blink/renderer/modules/screen_orientation/screen_orientation.cc
++++ b/third_party/blink/renderer/modules/screen_orientation/screen_orientation.cc
+@@ -16,6 +16,7 @@
+ #include "third_party/blink/renderer/modules/event_target_modules.h"
+ #include "third_party/blink/renderer/modules/screen_orientation/lock_orientation_callback.h"
+ #include "third_party/blink/renderer/modules/screen_orientation/screen_orientation_controller.h"
++#include "third_party/blink/renderer/platform/orbit_identity.h"
+ #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+ #include "third_party/blink/renderer/platform/wtf/assertions.h"
+ 
+@@ -88,10 +89,24 @@
+ }
+ 
+ V8OrientationType ScreenOrientation::type() const {
++  // The profile declares the resolution, so the orientation follows it
++  // instead of the host display.
++  const auto& orbit_identity = orbit_chromium::Config();
++  if (orbit_identity.screen_width > 0) {
++    return V8OrientationType(orbit_identity.screen_width >=
++                                     orbit_identity.screen_height
++                                 ? V8OrientationType::Enum::kLandscapePrimary
++                                 : V8OrientationType::Enum::kPortraitPrimary);
++  }
+   return V8OrientationType(OrientationTypeToV8Enum(type_));
+ }
+ 
+ uint16_t ScreenOrientation::angle() const {
++  const auto& orbit_identity = orbit_chromium::Config();
++  if (orbit_identity.screen_width > 0)
++    return orbit_identity.screen_width >= orbit_identity.screen_height
++               ? 0
++               : 90;
+   return angle_;
+ }
+ 
+--- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+@@ -25,6 +25,7 @@
+ 
+ #include "third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h"
+ 
++#include "third_party/blink/renderer/platform/orbit_identity.h"
+ #include "third_party/blink/renderer/platform/orbit_upload.h"
+ 
+ #include <inttypes.h>
+@@ -4240,6 +4241,10 @@
+       return ScriptValue::CreateNull(script_state->GetIsolate());
+     case WebGLDebugRendererInfo::kUnmaskedRendererWebgl:
+       if (ExtensionEnabled(kWebGLDebugRendererInfoName)) {
++        const auto& orbit_identity = orbit_chromium::Config();
++        if (!orbit_identity.webgl_renderer.empty())
++          return WebGLAny(script_state,
++                          String::FromUtf8(orbit_identity.webgl_renderer));
+         return WebGLAny(script_state,
+                         String(ContextGL()->GetString(GL_RENDERER)));
+       }
+@@ -4249,6 +4254,10 @@
+       return ScriptValue::CreateNull(script_state->GetIsolate());
+     case WebGLDebugRendererInfo::kUnmaskedVendorWebgl:
+       if (ExtensionEnabled(kWebGLDebugRendererInfoName)) {
++        const auto& orbit_identity = orbit_chromium::Config();
++        if (!orbit_identity.webgl_vendor.empty())
++          return WebGLAny(script_state,
++                          String::FromUtf8(orbit_identity.webgl_vendor));
+         return WebGLAny(script_state,
+                         String(ContextGL()->GetString(GL_VENDOR)));
+       }

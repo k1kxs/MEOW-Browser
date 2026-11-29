@@ -1,0 +1,268 @@
+--- a/media/capture/video/create_video_capture_device_factory.cc
++++ b/media/capture/video/create_video_capture_device_factory.cc
+@@ -5,6 +5,11 @@
+ #include "media/capture/video/create_video_capture_device_factory.h"
+ 
+ #include "base/command_line.h"
++#include <cstdlib>
++
++#include "base/command_line.h"
++#include "base/environment.h"
++#include "base/strings/stringprintf.h"
+ #include "base/notimplemented.h"
+ #include "base/system/sys_info.h"
+ #include "base/task/single_thread_task_runner.h"
+@@ -34,6 +39,146 @@
+ #endif
+ 
+ namespace media {
++
++namespace {
++
++// Orbit: fills the gap between the cameras a profile claims and the cameras the
++// host has with synthetic devices, so the fingerprint and getUserMedia agree.
++// Real cameras keep their own descriptors and captures.
++constexpr char kOrbitFakeDevicePrefix[] = "orbit-fake-video-";
++
++int OrbitRequestedCameras() {
++  std::string raw;
++  const base::CommandLine* command_line =
++      base::CommandLine::ForCurrentProcess();
++  if (command_line && command_line->HasSwitch("orbit-media"))
++    raw = command_line->GetSwitchValueASCII("orbit-media");
++  if (raw.empty()) {
++    auto environment = base::Environment::Create();
++    auto value = environment->GetVar("ORBIT_CHROMIUM_MEDIA");
++    if (value && !value->empty())
++      raw = *value;
++  }
++  if (raw.empty() || raw.size() > 256)
++    return 0;
++  const std::string key = "\"videoinput\"";
++  auto position = raw.find(key);
++  if (position == std::string::npos)
++    return 0;
++  position += key.size();
++  while (position < raw.size() &&
++         (raw.at(position) == ' ' || raw.at(position) == ':')) {
++    ++position;
++  }
++  int value = 0;
++  int digits = 0;
++  while (position < raw.size() && raw.at(position) >= '0' &&
++         raw.at(position) <= '9' && digits < 2) {
++    value = value * 10 + (raw.at(position) - '0');
++    ++position;
++    ++digits;
++  }
++  return digits > 0 && value <= 8 ? value : 0;
++}
++
++bool OrbitCaptureDebug() {
++  auto environment = base::Environment::Create();
++  auto value = environment->GetVar("ORBIT_CAPTURE_DEBUG");
++  return value && !value->empty();
++}
++
++std::string OrbitFakeSourceId(int index) {
++  return base::StringPrintf("/dev/video%d", index);
++}
++
++std::string OrbitCameraLabel(int index) {
++  static constexpr const char* kLabels[] = {"Integrated Camera", "USB Video Device",
++                                            "HD Webcam", "Front Camera"};
++  return kLabels[index % (sizeof(kLabels) / sizeof(kLabels[0]))];
++}
++
++class OrbitSyntheticCameraFactory : public VideoCaptureDeviceFactory {
++ public:
++  OrbitSyntheticCameraFactory(std::unique_ptr<VideoCaptureDeviceFactory> platform,
++                              std::unique_ptr<FakeVideoCaptureDeviceFactory> fake)
++      : platform_(std::move(platform)), fake_(std::move(fake)) {}
++  ~OrbitSyntheticCameraFactory() override = default;
++
++  VideoCaptureErrorOrDevice CreateDevice(
++      const VideoCaptureDeviceDescriptor& descriptor) override {
++    // The fake factory matches its own ids ("/dev/video<index>"), so a
++    // synthetic id is translated back to the index it was created from.
++    if (descriptor.device_id.rfind(kOrbitFakeDevicePrefix, 0) == 0) {
++      const std::string suffix =
++          descriptor.device_id.substr(sizeof(kOrbitFakeDevicePrefix) - 1);
++      const int index = std::atoi(suffix.c_str());
++      VideoCaptureDeviceDescriptor translated = descriptor;
++      translated.device_id = OrbitFakeSourceId(index);
++      return fake_->CreateDevice(translated);
++    }
++    return platform_->CreateDevice(descriptor);
++  }
++
++  void GetDevicesInfo(GetDevicesInfoCallback callback) override {
++    platform_->GetDevicesInfo(base::BindOnce(
++        &OrbitSyntheticCameraFactory::OnPlatformDevices,
++        weak_factory_.GetWeakPtr(), std::move(callback)));
++  }
++
++#if BUILDFLAG(IS_WIN)
++  scoped_refptr<DXGIDeviceManager> GetDxgiDeviceManager() override {
++    return platform_->GetDxgiDeviceManager();
++  }
++  void OnGpuInfoUpdate(const CHROME_LUID& luid) override {
++    platform_->OnGpuInfoUpdate(luid);
++  }
++#endif
++
++ private:
++  void OnPlatformDevices(GetDevicesInfoCallback callback,
++                         std::vector<VideoCaptureDeviceInfo> devices) {
++    const int requested = OrbitRequestedCameras();
++    if (OrbitCaptureDebug()) {
++      LOG(ERROR) << "ORBIT-CAPTURE requested=" << requested
++                 << " platform=" << devices.size();
++    }
++    if (requested <= static_cast<int>(devices.size())) {
++      std::move(callback).Run(std::move(devices));
++      return;
++    }
++    fake_->GetDevicesInfo(base::BindOnce(
++        &OrbitSyntheticCameraFactory::OnFakeDevices,
++        weak_factory_.GetWeakPtr(), std::move(callback), std::move(devices),
++        requested));
++  }
++
++  void OnFakeDevices(GetDevicesInfoCallback callback,
++                     std::vector<VideoCaptureDeviceInfo> devices,
++                     int requested,
++                     std::vector<VideoCaptureDeviceInfo> fakes) {
++    const int missing = requested - static_cast<int>(devices.size());
++    for (int index = 0; index < missing && index < static_cast<int>(fakes.size()); ++index) {
++      VideoCaptureDeviceInfo synthetic = fakes[index];
++      synthetic.descriptor = VideoCaptureDeviceDescriptor(
++          OrbitCameraLabel(index), OrbitFakeSourceId(index),
++          std::string(), synthetic.descriptor.capture_api,
++          synthetic.descriptor.control_support(),
++          VideoCaptureTransportType::OTHER_TRANSPORT,
++          MEDIA_VIDEO_FACING_NONE, std::nullopt);
++      synthetic.descriptor.device_id =
++          kOrbitFakeDevicePrefix + std::to_string(index);
++      devices.push_back(std::move(synthetic));
++    }
++    std::move(callback).Run(std::move(devices));
++  }
++
++  std::unique_ptr<VideoCaptureDeviceFactory> platform_;
++  std::unique_ptr<FakeVideoCaptureDeviceFactory> fake_;
++  base::WeakPtrFactory<OrbitSyntheticCameraFactory> weak_factory_{this};
++};
++
++}  // namespace
++
+ 
+ namespace {
+ 
+@@ -104,12 +249,17 @@
+     gpu::GpuDriverBugWorkarounds* gpu_workarounds) {
+   if (ShouldUseFakeVideoCaptureDeviceFactory()) {
+     return CreateFakeVideoCaptureDeviceFactory();
+-  } else {
+-    // |ui_task_runner| is needed for the Linux ChromeOS factory to retrieve
+-    // screen rotations.
+-    return CreatePlatformSpecificVideoCaptureDeviceFactory(ui_task_runner,
+-                                                           gpu_workarounds);
+-  }
++  }
++  // |ui_task_runner| is needed for the Linux ChromeOS factory to retrieve
++  // screen rotations.
++  auto platform = CreatePlatformSpecificVideoCaptureDeviceFactory(
++      ui_task_runner, gpu_workarounds);
++  if (OrbitRequestedCameras() <= 0 || !platform)
++    return platform;
++  auto fake = std::make_unique<FakeVideoCaptureDeviceFactory>();
++  fake->SetToDefaultDevicesConfig(8);
++  return std::make_unique<OrbitSyntheticCameraFactory>(std::move(platform),
++                                                       std::move(fake));
+ }
+ 
+ }  // namespace media
+--- a/content/browser/video_capture_service_impl.cc
++++ b/content/browser/video_capture_service_impl.cc
+@@ -2,6 +2,7 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++#include "base/environment.h"
+ #include "base/no_destructor.h"
+ #include "base/task/thread_pool.h"
+ #include "base/threading/sequence_local_storage_slot.h"
+@@ -61,6 +62,16 @@
+     options.WithExtraCommandLineSwitches({switches::kMessageLoopTypeUi});
+ #endif
+ 
++  // Orbit: the capture service runs in its own process, so the requested
++  // camera count travels as an extra command line switch. The key/value variant
++  // is used because the value contains JSON with quotes and braces.
++  {
++    auto orbit_environment = base::Environment::Create();
++    auto orbit_media = orbit_environment->GetVar("ORBIT_CHROMIUM_MEDIA");
++    if (orbit_media && !orbit_media->empty() && orbit_media->size() <= 256) {
++      options.WithExtraCommandLineSwitchKeyValues({{"orbit-media", *orbit_media}});
++    }
++  }
+     ServiceProcessHost::Launch(std::move(receiver), options.Pass());
+   }
+ };
+--- a/content/browser/gpu/gpu_process_host.cc
++++ b/content/browser/gpu/gpu_process_host.cc
+@@ -16,6 +16,7 @@
+ #include "base/base64.h"
+ #include "base/base_switches.h"
+ #include "base/command_line.h"
++#include "base/environment.h"
+ #include "base/compiler_specific.h"
+ #include "base/containers/span.h"
+ #include "base/feature_list.h"
+@@ -1342,6 +1343,17 @@
+ 
+   cmd_line->AppendSwitchASCII(switches::kProcessType, switches::kGpuProcess);
+ 
++  // Orbit: the video capture factory can run inside the GPU process, which also
++  // lacks the browser environment, so the declared camera count travels here too.
++  {
++    auto orbit_environment = base::Environment::Create();
++    auto orbit_media = orbit_environment->GetVar("ORBIT_CHROMIUM_MEDIA");
++    if (orbit_media && !orbit_media->empty() && orbit_media->size() <= 256) {
++      cmd_line->AppendSwitchASCII("orbit-media", *orbit_media);
++    }
++  }
++
++
+ #if BUILDFLAG(IS_WIN)
+   if (kind_ == GPU_PROCESS_KIND_INFO_COLLECTION) {
+     cmd_line->AppendArgNative(app_launch_prefetch::GetPrefetchSwitch(
+--- a/content/browser/service_host/utility_process_host.cc
++++ b/content/browser/service_host/utility_process_host.cc
+@@ -10,6 +10,7 @@
+ 
+ #include "base/base_switches.h"
+ #include "base/command_line.h"
++#include "base/environment.h"
+ #include "base/containers/span.h"
+ #include "base/files/file_path.h"
+ #include "base/functional/bind.h"
+@@ -574,6 +575,17 @@
+   }
+ #endif  // BUILDFLAG(ENABLE_GPU_CHANNEL_MEDIA_CAPTURE) && !BUILDFLAG(IS_WIN)
+ 
++  // Orbit: utility processes do not inherit the environment, so the profile's
++  // declared camera count is appended to their command line. Only the capture
++  // factory reads the switch, so other utility processes ignore it.
++  {
++    auto orbit_environment = base::Environment::Create();
++    auto orbit_media = orbit_environment->GetVar("ORBIT_CHROMIUM_MEDIA");
++    if (orbit_media && !orbit_media->empty() && orbit_media->size() <= 256) {
++      cmd_line->AppendSwitchASCII("orbit-media", *orbit_media);
++    }
++  }
++
+   std::unique_ptr<UtilitySandboxedProcessLauncherDelegate> delegate =
+       std::make_unique<UtilitySandboxedProcessLauncherDelegate>(
+           options_.sandbox_type_, options_.env_, *cmd_line);

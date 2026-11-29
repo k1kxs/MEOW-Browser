@@ -1,0 +1,226 @@
+--- a/dom/canvas/CanvasRenderingContext2D.cpp
++++ b/dom/canvas/CanvasRenderingContext2D.cpp
+@@ -3,6 +3,7 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
+ #include "CanvasRenderingContext2D.h"
++#include "OrbitCanvasConfig.hpp"
+ 
+ #include <algorithm>
+ #include <numbers>
+@@ -2300,6 +2301,18 @@
+   mBufferProvider->ReturnSnapshot(snapshot.forget());
+ 
+   if (ret) {
++    if (orbit::canvas::OffsetEnabled() &&
++        (aExtractionBehavior == CanvasUtils::ImageExtraction::Unrestricted ||
++         aExtractionBehavior == CanvasUtils::ImageExtraction::EfficientRandomize)) {
++      const size_t width = out_imageSize->width;
++      const size_t height = out_imageSize->height;
++      CheckedInt<size_t> length = CheckedInt<size_t>(width) * height * 4;
++      if (!length.isValid() ||
++          !orbit::canvas::OffsetCopiedPixels(ret.get(), length.value(), width,
++                                            height, width * 4)) {
++        return nullptr;
++      }
++    }
+     nsRFPService::PotentiallyDumpImage(
+         PrincipalOrNull(), ret.get(), out_imageSize->width,
+         out_imageSize->height,
+@@ -6804,15 +6817,33 @@
+   //
+   // Note that we don't need to clone if we will use the place holder because
+   // the place holder doesn't use actual image data.
+-  if (extractionBehavior == CanvasUtils::ImageExtraction::Randomize) {
++  const bool orbitOffset = orbit::canvas::OffsetEnabled() &&
++      (extractionBehavior == CanvasUtils::ImageExtraction::Unrestricted ||
++       extractionBehavior == CanvasUtils::ImageExtraction::EfficientRandomize);
++  if (orbitOffset ||
++      extractionBehavior == CanvasUtils::ImageExtraction::Randomize) {
+     if (readback) {
+       readback = CreateDataSourceSurfaceByCloning(readback);
+     }
+   }
+ 
+   DataSourceSurface::MappedSurface rawData;
+-  if (!readback || !readback->Map(DataSourceSurface::READ, &rawData)) {
++  const auto mapType = orbitOffset ? DataSourceSurface::READ_WRITE
++                                  : DataSourceSurface::READ;
++  if (!readback || !readback->Map(mapType, &rawData)) {
+     return NS_ERROR_OUT_OF_MEMORY;
++  }
++
++  if (orbitOffset) {
++    const IntSize size = readback->GetSize();
++    CheckedInt<size_t> length = CheckedInt<size_t>(rawData.mStride) * size.height;
++    if (rawData.mStride <= 0 || !length.isValid() ||
++        !orbit::canvas::OffsetCopiedPixels(rawData.mData, length.value(),
++                                          size.width, size.height,
++                                          rawData.mStride)) {
++      readback->Unmap();
++      return NS_ERROR_FAILURE;
++    }
+   }
+ 
+   do {
+--- a/dom/canvas/CanvasRenderingContextHelper.cpp
++++ b/dom/canvas/CanvasRenderingContextHelper.cpp
+@@ -3,6 +3,7 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
+ #include "CanvasRenderingContextHelper.h"
++#include "OrbitCanvasConfig.hpp"
+ 
+ #include "ClientWebGLContext.h"
+ #include "GLContext.h"
+@@ -71,6 +72,15 @@
+   auto imageSize = gfx::IntSize{elementSize.width, elementSize.height};
+   UniquePtr<uint8_t[]> imageBuffer =
+       GetImageBuffer(aExtractionBehavior, &format, &imageSize);
++  if (!imageBuffer && mCurrentContext &&
++      (mCurrentContextType == CanvasContextType::Canvas2D ||
++       mCurrentContextType == CanvasContextType::OffscreenCanvas2D) &&
++      orbit::canvas::OffsetEnabled() &&
++      (aExtractionBehavior == CanvasUtils::ImageExtraction::Unrestricted ||
++       aExtractionBehavior == CanvasUtils::ImageExtraction::EfficientRandomize)) {
++    aRv.Throw(NS_ERROR_FAILURE);
++    return;
++  }
+   RefPtr<EncodeCompleteCallback> callback = aCallback;
+ 
+   aRv = ImageEncoder::ExtractDataAsync(
+--- /dev/null
++++ b/camoucfg/PixelOffset.h
+@@ -0,0 +1,75 @@
++#ifndef ORBIT_CANVAS_PIXEL_OFFSET_H
++#define ORBIT_CANVAS_PIXEL_OFFSET_H
++
++#include <cstddef>
++#include <cstdint>
++#include <limits>
++
++namespace orbit::canvas {
++
++struct PixelOffset {
++  std::size_t startRow;
++  std::size_t startColumn;
++  std::size_t maxCandidates;
++  std::int8_t delta;
++};
++
++struct PixelOffsetResult {
++  bool valid;
++  std::size_t candidates;
++  std::size_t changed;
++};
++
++// The caller supplies a writable copy, never a live rendering surface. The
++// component is explicit because export and readback may use different layouts.
++inline PixelOffsetResult ApplyPixelOffset(
++    std::uint8_t* bytes, std::size_t byteLength, std::size_t width,
++    std::size_t height, std::size_t stride, std::size_t component,
++    const PixelOffset& config) {
++  constexpr auto maxSize = std::numeric_limits<std::size_t>::max();
++  if (component >= 4 || width > maxSize / 4) {
++    return {false, 0, 0};
++  }
++  const auto rowBytes = width * 4;
++  if (stride < rowBytes) {
++    return {false, 0, 0};
++  }
++  if (height == 0 || width == 0) {
++    return {true, 0, 0};
++  }
++  // The last row need not include unused padding. Validate before any write,
++  // including when the requested starting coordinates are outside the image.
++  if ((height - 1) > (maxSize - rowBytes) / stride) {
++    return {false, 0, 0};
++  }
++  const auto required = (height - 1) * stride + rowBytes;
++  if (!bytes || byteLength < required) {
++    return {false, 0, 0};
++  }
++  PixelOffsetResult result{true, 0, 0};
++  if (config.startRow >= height || config.startColumn >= width) {
++    return result;
++  }
++  for (auto row = config.startRow; row < height; ++row) {
++    for (auto column = config.startColumn; column < width; ++column) {
++      if (result.candidates == config.maxCandidates) {
++        return result;
++      }
++      auto& value = bytes[row * stride + column * 4 + component];
++      if (value == 0 || value == 255) {
++        continue;
++      }
++      ++result.candidates;
++      const int sum = static_cast<int>(value) + static_cast<int>(config.delta);
++      if (sum >= 0 && sum <= 255 && sum != value) {
++        value = static_cast<std::uint8_t>(sum);
++        ++result.changed;
++      }
++    }
++  }
++  return result;
++}
++
++}  // namespace orbit::canvas
++
++#endif
+--- /dev/null
++++ b/camoucfg/OrbitCanvasConfig.hpp
+@@ -0,0 +1,54 @@
++#ifndef ORBIT_CANVAS_CONFIG_HPP
++#define ORBIT_CANVAS_CONFIG_HPP
++
++#include "MaskConfig.hpp"
++#include "PixelOffset.h"
++
++namespace orbit::canvas {
++
++inline bool OffsetEnabled() {
++  static const bool enabled = MaskConfig::GetBool("orbit.canvas.enabled");
++  return enabled;
++}
++
++inline const std::optional<PixelOffset>& OffsetConfig() {
++  static const std::optional<PixelOffset> config = []() -> std::optional<PixelOffset> {
++    // Validate in the original JSON width: the generic uint32/int32 getters
++    // narrow large JSON integers before the caller can check their range.
++    const auto readCount = [](std::string_view key) -> std::optional<std::uint32_t> {
++      const auto value = MaskConfig::GetUint64(key);
++      if (!value || *value > std::numeric_limits<std::uint32_t>::max()) {
++        return std::nullopt;
++      }
++      return static_cast<std::uint32_t>(*value);
++    };
++    const auto row = readCount("orbit.canvas.startRow");
++    const auto column = readCount("orbit.canvas.startColumn");
++    const auto count = readCount("orbit.canvas.maxCandidates");
++    const auto* delta = MaskConfig::Find("orbit.canvas.delta");
++    if (!row || !column || !count || !delta || !delta->is_number_integer()) {
++      return std::nullopt;
++    }
++    if (delta->is_number_unsigned() && delta->get<std::uint64_t>() > 127) {
++      return std::nullopt;
++    }
++    const auto signedDelta = delta->get<std::int64_t>();
++    if (signedDelta < -128 || signedDelta > 127) {
++      return std::nullopt;
++    }
++    return PixelOffset{*row, *column, *count, static_cast<std::int8_t>(signedDelta)};
++  }();
++  return config;
++}
++
++inline bool OffsetCopiedPixels(std::uint8_t* bytes, std::size_t length,
++                               std::size_t width, std::size_t height,
++                               std::size_t stride) {
++  const auto& config = OffsetConfig();
++  return config && ApplyPixelOffset(bytes, length, width, height, stride, 3,
++                                    *config).valid;
++}
++
++}  // namespace orbit::canvas
++
++#endif

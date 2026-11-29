@@ -1,0 +1,8 @@
+[
+  { "property": "orbit.geometry.enabled", "type": "bool" },
+  { "property": "orbit.geometry.factor", "type": "double" },
+  { "property": "orbit.webgl.enabled", "type": "bool" },
+  { "property": "orbit.webgl.factor", "type": "double" },
+  { "property": "orbit.audio.enabled", "type": "bool" },
+  { "property": "orbit.audio.offset", "type": "double" }
+]

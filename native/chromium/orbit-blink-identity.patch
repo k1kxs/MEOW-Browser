@@ -1,0 +1,668 @@
+--- a/third_party/blink/renderer/core/dom/element.cc
++++ b/third_party/blink/renderer/core/dom/element.cc
+@@ -25,6 +25,8 @@
+  */
+ 
+ #include "third_party/blink/renderer/core/dom/element.h"
++
++#include "third_party/blink/renderer/platform/orbit_identity.h"
+ 
+ #include <algorithm>
+ #include <bitset>
+@@ -3478,6 +3480,8 @@
+     GetDocument().AdjustRectForScrollAndAbsoluteZoom(rect,
+                                                      *element_layout_object);
+   }
++  for (auto& rectangle : rects)
++    rectangle = orbit_chromium::TransformRectangle(rectangle);
+   return MakeGarbageCollected<DOMRectList>(rects);
+ }
+ 
+@@ -3574,7 +3578,11 @@
+   // TODO(crbug.com/1499981): This should be removed once synchronized scrolling
+   // impact is understood.
+   SyncScrollAttemptHeuristic::DidAccessScrollOffset();
+-  return GetBoundingClientRect();
++  DOMRect* rectangle = GetBoundingClientRect();
++  return DOMRect::FromRectF(orbit_chromium::TransformRectangle(gfx::RectF(
++      static_cast<float>(rectangle->x()), static_cast<float>(rectangle->y()),
++      static_cast<float>(rectangle->width()),
++      static_cast<float>(rectangle->height()))));
+ }
+ 
+ ContainerQueryList* Element::matchContainer(const String& query) {
+--- a/third_party/blink/renderer/core/dom/range.cc
++++ b/third_party/blink/renderer/core/dom/range.cc
+@@ -24,6 +24,8 @@
+  */
+ 
+ #include "third_party/blink/renderer/core/dom/range.h"
++
++#include "third_party/blink/renderer/platform/orbit_identity.h"
+ 
+ #include "third_party/blink/renderer/core/display_lock/display_lock_document_state.h"
+ #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
+@@ -1708,14 +1710,19 @@
+   Vector<gfx::QuadF> quads;
+   GetBorderAndTextQuads(quads);
+ 
+-  return MakeGarbageCollected<DOMRectList>(quads);
++  Vector<gfx::RectF> rectangles;
++  for (const auto& quad : quads)
++    rectangles.push_back(
++        orbit_chromium::TransformRectangle(quad.BoundingBox()));
++  return MakeGarbageCollected<DOMRectList>(rectangles);
+ }
+ 
+ DOMRect* Range::getBoundingClientRect() const {
+   // TODO(crbug.com/1499981): This should be removed once synchronized scrolling
+   // impact is understood.
+   SyncScrollAttemptHeuristic::DidAccessScrollOffset();
+-  return DOMRect::FromRectF(BoundingRect());
++  return DOMRect::FromRectF(
++      orbit_chromium::TransformRectangle(BoundingRect()));
+ }
+ 
+ // TODO(editing-dev): We should make
+--- a/third_party/blink/renderer/modules/webaudio/base_audio_context.cc
++++ b/third_party/blink/renderer/modules/webaudio/base_audio_context.cc
+@@ -24,6 +24,8 @@
+  */
+ 
+ #include "third_party/blink/renderer/modules/webaudio/base_audio_context.h"
++
++#include "third_party/blink/renderer/platform/orbit_identity.h"
+ 
+ #include "base/metrics/histogram_functions.h"
+ #include "build/build_config.h"
+@@ -691,25 +693,29 @@
+     case OscillatorHandler::SINE:
+       // Initialize the table if necessary
+       if (!periodic_wave_sine_) {
+-        periodic_wave_sine_ = PeriodicWave::CreateSine(sampleRate());
++        periodic_wave_sine_ = PeriodicWave::CreateSine(
++            orbit_chromium::WaveformSampleRate(sampleRate()));
+       }
+       return periodic_wave_sine_.Get();
+     case OscillatorHandler::SQUARE:
+       // Initialize the table if necessary
+       if (!periodic_wave_square_) {
+-        periodic_wave_square_ = PeriodicWave::CreateSquare(sampleRate());
++        periodic_wave_square_ = PeriodicWave::CreateSquare(
++            orbit_chromium::WaveformSampleRate(sampleRate()));
+       }
+       return periodic_wave_square_.Get();
+     case OscillatorHandler::SAWTOOTH:
+       // Initialize the table if necessary
+       if (!periodic_wave_sawtooth_) {
+-        periodic_wave_sawtooth_ = PeriodicWave::CreateSawtooth(sampleRate());
++        periodic_wave_sawtooth_ = PeriodicWave::CreateSawtooth(
++            orbit_chromium::WaveformSampleRate(sampleRate()));
+       }
+       return periodic_wave_sawtooth_.Get();
+     case OscillatorHandler::TRIANGLE:
+       // Initialize the table if necessary
+       if (!periodic_wave_triangle_) {
+-        periodic_wave_triangle_ = PeriodicWave::CreateTriangle(sampleRate());
++        periodic_wave_triangle_ = PeriodicWave::CreateTriangle(
++            orbit_chromium::WaveformSampleRate(sampleRate()));
+       }
+       return periodic_wave_triangle_.Get();
+     default:
+--- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h
++++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h
+@@ -1820,10 +1820,10 @@
+   // Helper functions to bufferData() and bufferSubData().
+   bool ValidateBufferDataBufferSize(const char* function_name, int64_t size);
+ 
+-  void BufferDataImpl(GLenum target,
+-                      int64_t size,
+-                      const void* data,
+-                      GLenum usage);
++  enum class OrbitUploadType { kNone, kFloat32, kFloat64 };
++  void BufferDataImpl(GLenum target, int64_t size, const void* data,
++                      GLenum usage,
++                      OrbitUploadType orbit_type = OrbitUploadType::kNone);
+   void BufferSubDataImpl(GLenum target,
+                          int64_t offset,
+                          int64_t size,
+--- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+@@ -24,6 +24,8 @@
+  */
+ 
+ #include "third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h"
++
++#include "third_party/blink/renderer/platform/orbit_upload.h"
+ 
+ #include <inttypes.h>
+ 
+@@ -2786,10 +2788,9 @@
+   return true;
+ }
+ 
+-void WebGLRenderingContextBase::BufferDataImpl(GLenum target,
+-                                               int64_t size,
+-                                               const void* data,
+-                                               GLenum usage) {
++void WebGLRenderingContextBase::BufferDataImpl(
++    GLenum target, int64_t size, const void* data, GLenum usage,
++    OrbitUploadType orbit_type) {
+   WebGLBuffer* buffer = ValidateBufferDataTarget("bufferData", target);
+   if (!buffer)
+     return;
+@@ -2803,6 +2804,20 @@
+   if (!ValidateBufferDataBufferSize("bufferData", size))
+     return;
+ 
++  orbit_chromium::UploadCopy orbit_copy;
++  if (orbit_chromium::Config().webgl_enabled && target == GL_ARRAY_BUFFER &&
++      orbit_type != OrbitUploadType::kNone && size != 0) {
++    orbit_copy = orbit_chromium::CopyFloatUpload(
++        data, static_cast<size_t>(size),
++        orbit_type == OrbitUploadType::kFloat64 ? orbit::FloatElement::Float64
++                                              : orbit::FloatElement::Float32);
++    if (!orbit_copy) {
++      SynthesizeGLError(GL_OUT_OF_MEMORY, "bufferData",
++                        "Unable to allocate identity upload copy");
++      return;
++    }
++    data = orbit_copy.get();
++  }
+   buffer->SetSize(size);
+ 
+   ContextGL()->BufferData(target, static_cast<GLsizeiptr>(size), data, usage);
+@@ -2834,8 +2849,14 @@
+   if (isContextLost())
+     return;
+   DCHECK(data);
++  const auto orbit_type =
++      data->GetType() == DOMArrayBufferView::kTypeFloat32
++          ? OrbitUploadType::kFloat32
++          : (data->GetType() == DOMArrayBufferView::kTypeFloat64
++                 ? OrbitUploadType::kFloat64
++                 : OrbitUploadType::kNone);
+   BufferDataImpl(target, data->byteLength(), data->BaseAddressMaybeShared(),
+-                 usage);
++                 usage, orbit_type);
+ }
+ 
+ void WebGLRenderingContextBase::BufferSubDataImpl(GLenum target,
+--- a/third_party/blink/renderer/modules/webgl/webgl2_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl2_rendering_context_base.cc
+@@ -322,8 +322,14 @@
+                       "srcOffset + length too large");
+     return;
+   }
++  const auto orbit_type =
++      src_data->GetType() == DOMArrayBufferView::kTypeFloat32
++          ? OrbitUploadType::kFloat32
++          : (src_data->GetType() == DOMArrayBufferView::kTypeFloat64
++                 ? OrbitUploadType::kFloat64
++                 : OrbitUploadType::kNone);
+   BufferDataImpl(target, static_cast<GLsizeiptr>(sub_byte_length),
+-                 sub_base_address, usage);
++                 sub_base_address, usage, orbit_type);
+ }
+ 
+ void WebGL2RenderingContextBase::bufferData(GLenum target,
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.h"
++
++#include "third_party/blink/renderer/platform/orbit_canvas.h"
+ 
+ #include <inttypes.h>
+ 
+@@ -864,10 +866,22 @@
+     }
+ 
+     SkPixmap image_data_pixmap = image_data->GetSkPixmap();
+-    const bool read_pixels_successful =
+-        snapshot->PaintImageForCurrentFrame().readPixels(
+-            image_data_pixmap.info(), image_data_pixmap.writable_addr(),
+-            image_data_pixmap.rowBytes(), sx, sy);
++    bool read_pixels_successful;
++    if (orbit_chromium::Config().canvas_enabled) {
++      auto orbit_image = orbit_chromium::CopyCanvasImage(
++          snapshot->PaintImageForCurrentFrame());
++      if (!orbit_image) {
++        exception_state.ThrowDOMException(
++            DOMExceptionCode::kInvalidStateError,
++            "Canvas identity requires a readable 8-bit image copy");
++        return nullptr;
++      }
++      read_pixels_successful = orbit_image->readPixels(image_data_pixmap, sx, sy);
++    } else {
++      read_pixels_successful = snapshot->PaintImageForCurrentFrame().readPixels(
++          image_data_pixmap.info(), image_data_pixmap.writable_addr(),
++          image_data_pixmap.rowBytes(), sx, sy);
++    }
+     if (!read_pixels_successful) {
+       SkIRect bounds =
+           snapshot->PaintImageForCurrentFrame().GetSkImageInfo().bounds();
+--- a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
++++ b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
+@@ -26,6 +26,8 @@
+  */
+ 
+ #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
++
++#include "third_party/blink/renderer/platform/orbit_canvas.h"
+ 
+ #include <math.h>
+ 
+@@ -1435,8 +1437,18 @@
+ 
+   scoped_refptr<StaticBitmapImage> image_bitmap = Snapshot(source_buffer);
+   if (image_bitmap) {
+-    std::unique_ptr<ImageDataBuffer> data_buffer =
+-        ImageDataBuffer::Create(image_bitmap);
++    sk_sp<SkImage> orbit_image;
++    std::unique_ptr<ImageDataBuffer> data_buffer;
++    if (orbit_chromium::Config().canvas_enabled) {
++      orbit_image = orbit_chromium::CopyCanvasImage(
++          image_bitmap->PaintImageForCurrentFrame());
++      SkPixmap pixels;
++      if (!orbit_image || !orbit_image->peekPixels(&pixels))
++        return String("data:,");
++      data_buffer = ImageDataBuffer::Create(pixels);
++    } else {
++      data_buffer = ImageDataBuffer::Create(image_bitmap);
++    }
+     if (!data_buffer)
+       return String("data:,");
+ 
+--- a/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
++++ b/third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.h"
++
++#include "third_party/blink/renderer/platform/orbit_canvas.h"
+ 
+ #include "base/location.h"
+ #include "base/metrics/histogram_functions.h"
+@@ -212,7 +214,9 @@
+       skia_image_->readPixels(info, pixel, info.minRowBytes(), 0, 0);
+     }
+ 
+-    if (skia_image_->peekPixels(&src_data_)) {
++    if (orbit_chromium::Config().canvas_enabled)
++      skia_image_ = orbit_chromium::CopyCanvasImage(skia_image_);
++    if (skia_image_ && skia_image_->peekPixels(&src_data_)) {
+       static_bitmap_image_loaded_ = true;
+ 
+       // Ensure that the size of the to-be-encoded-image does not pass the
+--- a/third_party/blink/renderer/platform/BUILD.gn
++++ b/third_party/blink/renderer/platform/BUILD.gn
+@@ -1445,6 +1445,11 @@
+     "mojo/security_origin_mojom_traits.h",
+     "mojo/string16_mojom_traits.cc",
+     "mojo/string16_mojom_traits.h",
++    "orbit_canvas.h",
++    "orbit_identity.h",
++    "orbit_numeric_transforms.h",
++    "orbit_pixel_offset.h",
++    "orbit_upload.h",
+     "p2p/empty_network_manager.cc",
+     "p2p/empty_network_manager.h",
+     "p2p/filtering_network_manager.cc",
+--- /dev/null
++++ b/third_party/blink/renderer/platform/orbit_identity.h
+@@ -0,0 +1,106 @@
++// Copyright 2026 Orbit contributors. Independent Chromium integration.
++#ifndef ORBIT_CHROMIUM_IDENTITY_HPP
++#define ORBIT_CHROMIUM_IDENTITY_HPP
++
++#include <cmath>
++#include <cstdint>
++
++#include "base/check.h"
++#include "base/check_op.h"
++#include "base/environment.h"
++#include "base/json/json_reader.h"
++#include "third_party/blink/renderer/platform/orbit_numeric_transforms.h"
++#include "ui/gfx/geometry/rect_f.h"
++
++namespace orbit_chromium {
++
++struct IdentityConfig {
++  bool geometry_enabled = false;
++  double geometry_factor = 1.0;
++  bool audio_enabled = false;
++  double audio_offset = 0.0;
++  bool webgl_enabled = false;
++  double webgl_factor = 1.0;
++  bool canvas_enabled = false;
++  uint32_t canvas_row = 0;
++  uint32_t canvas_column = 0;
++  uint32_t canvas_candidates = 0;
++  int8_t canvas_delta = 0;
++};
++
++inline IdentityConfig ReadIdentityConfig() {
++  auto environment = base::Environment::Create();
++  auto raw = environment->GetVar("ORBIT_CHROMIUM_IDENTITY");
++  if (!raw.has_value())
++    return {};
++  CHECK_LE(raw->size(), 4096u);
++  auto parsed = base::JSONReader::Read(*raw, base::JSON_PARSE_RFC);
++  CHECK(parsed.has_value());
++  CHECK(parsed->is_dict());
++  const auto& values = parsed->GetDict();
++  CHECK_EQ(values.size(), 11u);
++  auto geometry_enabled = values.FindBool("geometry.enabled");
++  auto geometry_factor = values.FindDouble("geometry.factor");
++  auto audio_enabled = values.FindBool("audio.enabled");
++  auto audio_offset = values.FindDouble("audio.offset");
++  auto webgl_enabled = values.FindBool("webgl.enabled");
++  auto webgl_factor = values.FindDouble("webgl.factor");
++  auto canvas_enabled = values.FindBool("canvas.enabled");
++  auto canvas_delta = values.FindInt("canvas.delta");
++  const auto read_count = [&values](const char* name) -> uint32_t {
++    auto value = values.FindDouble(name);
++    CHECK(value.has_value());
++    CHECK(std::isfinite(*value));
++    CHECK_GE(*value, 0.0);
++    CHECK_LE(*value, 4294967295.0);
++    CHECK_EQ(std::trunc(*value), *value);
++    return static_cast<uint32_t>(*value);
++  };
++  CHECK(geometry_enabled.has_value());
++  CHECK(geometry_factor.has_value());
++  CHECK(audio_enabled.has_value());
++  CHECK(audio_offset.has_value());
++  CHECK(std::isfinite(*geometry_factor));
++  CHECK_GT(*geometry_factor, 0.0);
++  CHECK_LE(*geometry_factor, 4.0);
++  CHECK(std::isfinite(*audio_offset));
++  CHECK_GE(*audio_offset, -100.0);
++  CHECK_LE(*audio_offset, 100.0);
++  CHECK(webgl_enabled.has_value());
++  CHECK(webgl_factor.has_value());
++  CHECK(std::isfinite(*webgl_factor));
++  CHECK_GT(*webgl_factor, 0.0);
++  CHECK_LE(*webgl_factor, 4.0);
++  CHECK(canvas_enabled.has_value());
++  CHECK(canvas_delta.has_value());
++  CHECK_GE(*canvas_delta, -128);
++  CHECK_LE(*canvas_delta, 127);
++  return {*geometry_enabled, *geometry_factor, *audio_enabled, *audio_offset,
++          *webgl_enabled, *webgl_factor, *canvas_enabled,
++          read_count("canvas.startRow"), read_count("canvas.startColumn"),
++          read_count("canvas.maxCandidates"), static_cast<int8_t>(*canvas_delta)};
++}
++
++inline const IdentityConfig& Config() {
++  static const IdentityConfig config = ReadIdentityConfig();
++  return config;
++}
++
++inline gfx::RectF TransformRectangle(const gfx::RectF& rectangle) {
++  if (!Config().geometry_enabled)
++    return rectangle;
++  const auto scaled = orbit::ScaleRectangle(
++      {rectangle.x(), rectangle.y(), rectangle.width(), rectangle.height()},
++      Config().geometry_factor);
++  return gfx::RectF(scaled.x, scaled.y, scaled.width, scaled.height);
++}
++
++inline float WaveformSampleRate(float sample_rate) {
++  if (!Config().audio_enabled)
++    return sample_rate;
++  return static_cast<float>(static_cast<double>(sample_rate) +
++                            Config().audio_offset);
++}
++
++}  // namespace orbit_chromium
++#endif
+--- /dev/null
++++ b/third_party/blink/renderer/platform/orbit_numeric_transforms.h
+@@ -0,0 +1,65 @@
++#ifndef ORBIT_NUMERIC_TRANSFORMS_H
++#define ORBIT_NUMERIC_TRANSFORMS_H
++
++#include <cstddef>
++#include <cstdint>
++#include <span>
++
++#include "base/compiler_specific.h"
++#include <algorithm>
++#include <array>
++#include <bit>
++
++namespace orbit {
++
++enum class FloatElement { Float32, Float64 };
++
++// The caller owns an exclusively writable view. memcpy permits unaligned
++// storage and avoids reinterpreting byte buffers through an aliased pointer.
++inline bool ScaleFloatElements(void* bytes, std::size_t byteLength,
++                               FloatElement type, double factor) {
++  std::size_t elementSize;
++  switch (type) {
++    case FloatElement::Float32: elementSize = sizeof(float); break;
++    case FloatElement::Float64: elementSize = sizeof(double); break;
++    default: return false;
++  }
++  if (byteLength % elementSize || (!bytes && byteLength)) return false;
++  // SAFETY: The caller supplies byteLength exclusively writable bytes.
++  auto data = UNSAFE_BUFFERS(std::span(static_cast<std::uint8_t*>(bytes), byteLength));
++  for (std::size_t offset = 0; offset < byteLength; offset += elementSize) {
++    auto scale = [factor]<typename T>(std::span<std::uint8_t> element) {
++      std::array<std::uint8_t, sizeof(T)> encoded;
++      std::ranges::copy(element, encoded.begin());
++      T value = static_cast<T>(static_cast<double>(std::bit_cast<T>(encoded)) * factor);
++      encoded = std::bit_cast<decltype(encoded)>(value);
++      std::ranges::copy(encoded, element.begin());
++    };
++    auto element = data.subspan(offset, elementSize);
++    if (type == FloatElement::Float32)
++      scale.template operator()<float>(element);
++    else
++      scale.template operator()<double>(element);
++  }
++  return true;
++}
++
++struct FloatRectangle {
++  float x;
++  float y;
++  float width;
++  float height;
++};
++
++inline FloatRectangle ScaleRectangle(FloatRectangle rect, double factor) {
++  const float scale = static_cast<float>(factor);
++  constexpr float threshold = 0x1p-20f;
++  const float width = rect.width * scale;
++  const float height = rect.height * scale;
++  return {rect.x * scale, rect.y * scale,
++          width > threshold ? width : 0.0f,
++          height > threshold ? height : 0.0f};
++}
++
++}  // namespace orbit
++#endif
+--- /dev/null
++++ b/third_party/blink/renderer/platform/orbit_pixel_offset.h
+@@ -0,0 +1,80 @@
++#ifndef ORBIT_CANVAS_PIXEL_OFFSET_H
++#define ORBIT_CANVAS_PIXEL_OFFSET_H
++
++#include <cstddef>
++#include <cstdint>
++#include <span>
++
++#include "base/compiler_specific.h"
++#include <limits>
++
++namespace orbit::canvas {
++
++struct PixelOffset {
++  std::size_t startRow;
++  std::size_t startColumn;
++  std::size_t maxCandidates;
++  std::int8_t delta;
++};
++
++struct PixelOffsetResult {
++  bool valid;
++  std::size_t candidates;
++  std::size_t changed;
++};
++
++// The caller supplies a writable copy, never a live rendering surface. The
++// component is explicit because export and readback may use different layouts.
++inline PixelOffsetResult ApplyPixelOffset(
++    std::uint8_t* bytes, std::size_t byteLength, std::size_t width,
++    std::size_t height, std::size_t stride, std::size_t component,
++    const PixelOffset& config) {
++  constexpr auto maxSize = std::numeric_limits<std::size_t>::max();
++  if (component >= 4 || width > maxSize / 4) {
++    return {false, 0, 0};
++  }
++  const auto rowBytes = width * 4;
++  if (stride < rowBytes) {
++    return {false, 0, 0};
++  }
++  if (height == 0 || width == 0) {
++    return {true, 0, 0};
++  }
++  // The last row need not include unused padding. Validate before any write,
++  // including when the requested starting coordinates are outside the image.
++  if ((height - 1) > (maxSize - rowBytes) / stride) {
++    return {false, 0, 0};
++  }
++  const auto required = (height - 1) * stride + rowBytes;
++  if (!bytes || byteLength < required) {
++    return {false, 0, 0};
++  }
++  // SAFETY: The caller supplies byteLength bytes; required was checked above.
++  auto pixels = UNSAFE_BUFFERS(std::span(bytes, required));
++  PixelOffsetResult result{true, 0, 0};
++  if (config.startRow >= height || config.startColumn >= width) {
++    return result;
++  }
++  for (auto row = config.startRow; row < height; ++row) {
++    for (auto column = config.startColumn; column < width; ++column) {
++      if (result.candidates == config.maxCandidates) {
++        return result;
++      }
++      auto& value = pixels[row * stride + column * 4 + component];
++      if (value == 0 || value == 255) {
++        continue;
++      }
++      ++result.candidates;
++      const int sum = static_cast<int>(value) + static_cast<int>(config.delta);
++      if (sum >= 0 && sum <= 255 && sum != value) {
++        value = static_cast<std::uint8_t>(sum);
++        ++result.changed;
++      }
++    }
++  }
++  return result;
++}
++
++}  // namespace orbit::canvas
++
++#endif
+--- /dev/null
++++ b/third_party/blink/renderer/platform/orbit_upload.h
+@@ -0,0 +1,33 @@
++// Copyright 2026 Orbit contributors. Independent Chromium integration.
++#ifndef ORBIT_CHROMIUM_UPLOAD_HPP
++#define ORBIT_CHROMIUM_UPLOAD_HPP
++
++#include <algorithm>
++#include <memory>
++#include <span>
++
++#include "base/compiler_specific.h"
++#include "base/process/memory.h"
++#include "third_party/blink/renderer/platform/orbit_identity.h"
++
++namespace orbit_chromium {
++
++using UploadCopy = std::unique_ptr<uint8_t, base::UncheckedFreeDeleter>;
++
++inline UploadCopy CopyFloatUpload(const void* source, size_t length,
++                                  orbit::FloatElement type) {
++  void* allocation = nullptr;
++  if (!source || !length || !base::UncheckedMalloc(length, &allocation))
++    return {};
++  UploadCopy copy(static_cast<uint8_t*>(allocation));
++  // SAFETY: WebGL validated the source length and allocation owns length bytes.
++  auto input = UNSAFE_BUFFERS(std::span(static_cast<const uint8_t*>(source), length));
++  auto output = UNSAFE_BUFFERS(std::span(copy.get(), length));
++  std::ranges::copy(input, output.begin());
++  if (!orbit::ScaleFloatElements(copy.get(), length, type, Config().webgl_factor))
++    return {};
++  return copy;
++}
++
++}  // namespace orbit_chromium
++#endif
+--- /dev/null
++++ b/third_party/blink/renderer/platform/orbit_canvas.h
+@@ -0,0 +1,55 @@
++// Copyright 2026 Orbit contributors. Independent Chromium integration.
++#ifndef ORBIT_CHROMIUM_CANVAS_HPP
++#define ORBIT_CHROMIUM_CANVAS_HPP
++
++#include "cc/paint/paint_image.h"
++#include "third_party/blink/renderer/platform/orbit_identity.h"
++#include "third_party/blink/renderer/platform/orbit_pixel_offset.h"
++#include "third_party/skia/include/core/SkBitmap.h"
++#include "third_party/skia/include/core/SkImage.h"
++
++namespace orbit_chromium {
++
++// Own the entire readback before clipping or encoding. This never writes to
++// the live drawing surface. Unsupported non-8-bit sources fail explicitly.
++template <typename Reader>
++inline sk_sp<SkImage> CopyCanvasImage(const SkImageInfo& source_info,
++                                     Reader read_pixels) {
++  if (source_info.isEmpty() || source_info.bytesPerPixel() != 4)
++    return nullptr;
++  const SkImageInfo info = source_info.makeColorType(kRGBA_8888_SkColorType)
++                              .makeAlphaType(kUnpremul_SkAlphaType);
++  SkBitmap bitmap;
++  if (!bitmap.tryAllocPixels(info) || !read_pixels(bitmap.pixmap()))
++    return nullptr;
++  const auto& config = Config();
++  const auto result = orbit::canvas::ApplyPixelOffset(
++      static_cast<uint8_t*>(bitmap.getPixels()), bitmap.computeByteSize(),
++      bitmap.width(), bitmap.height(), bitmap.rowBytes(), 3,
++      {config.canvas_row, config.canvas_column, config.canvas_candidates,
++       config.canvas_delta});
++  if (!result.valid)
++    return nullptr;
++  bitmap.setImmutable();
++  return bitmap.asImage();
++}
++
++inline sk_sp<SkImage> CopyCanvasImage(const cc::PaintImage& image) {
++  if (!image || image.IsPaintWorklet())
++    return nullptr;
++  return CopyCanvasImage(image.GetSkImageInfo(), [&image](const SkPixmap& pixels) {
++    return image.readPixels(pixels.info(), pixels.writable_addr(),
++                            pixels.rowBytes(), 0, 0);
++  });
++}
++
++inline sk_sp<SkImage> CopyCanvasImage(const sk_sp<SkImage>& image) {
++  if (!image)
++    return nullptr;
++  return CopyCanvasImage(image->imageInfo(), [&image](const SkPixmap& pixels) {
++    return image->readPixels(pixels, 0, 0);
++  });
++}
++
++}  // namespace orbit_chromium
++#endif

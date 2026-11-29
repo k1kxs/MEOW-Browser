@@ -1,0 +1,7 @@
+[
+  { "property": "orbit.canvas.enabled", "type": "bool" },
+  { "property": "orbit.canvas.startRow", "type": "uint" },
+  { "property": "orbit.canvas.startColumn", "type": "uint" },
+  { "property": "orbit.canvas.maxCandidates", "type": "uint" },
+  { "property": "orbit.canvas.delta", "type": "int" }
+]

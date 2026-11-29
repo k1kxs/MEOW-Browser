@@ -1,0 +1,167 @@
+--- a/content/browser/renderer_host/media/media_devices_manager.cc
++++ b/content/browser/renderer_host/media/media_devices_manager.cc
+@@ -13,7 +13,13 @@
+ #include <string>
+ #include <vector>
+ 
++#include <array>
++#include <string>
++#include <vector>
++
+ #include "base/command_line.h"
++#include "base/environment.h"
++#include "base/json/json_reader.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/location.h"
+@@ -1624,6 +1630,90 @@
+   }
+ }
+ 
++namespace {
++
++// Orbit: per-profile media device limits. A negative value keeps the system
++// list, zero hides the device type, a positive value keeps at most that many
++// devices and synthesizes audio devices above the host count.
++struct OrbitMediaLimits {
++  int audio_input = -1;
++  int audio_output = -1;
++  int video_input = -1;
++
++  bool empty() const {
++    return audio_input < 0 && audio_output < 0 && video_input < 0;
++  }
++};
++
++const OrbitMediaLimits& GetOrbitMediaLimits() {
++  static const OrbitMediaLimits limits = [] {
++    OrbitMediaLimits result;
++    auto environment = base::Environment::Create();
++    auto raw = environment->GetVar("ORBIT_CHROMIUM_MEDIA");
++    if (!raw || raw->empty() || raw->size() > 512)
++      return result;
++    auto parsed = base::JSONReader::Read(*raw, base::JSON_PARSE_RFC);
++    if (!parsed || !parsed->is_dict())
++      return result;
++    const auto& values = parsed->GetDict();
++    const auto read = [&values](const char* name) {
++      auto value = values.FindInt(name);
++      if (!value || *value < 0 || *value > 5)
++        return -1;
++      return *value;
++    };
++    result.audio_input = read("audioinput");
++    result.audio_output = read("audiooutput");
++    result.video_input = read("videoinput");
++    return result;
++  }();
++  return limits;
++}
++
++using OrbitMediaDeviceEnumeration =
++    std::array<blink::WebMediaDeviceInfoArray,
++               static_cast<size_t>(MediaDeviceType::kNumMediaDeviceTypes)>;
++
++OrbitMediaDeviceEnumeration ApplyOrbitMediaLimits(
++    const OrbitMediaDeviceEnumeration& snapshot) {
++  const OrbitMediaLimits& limits = GetOrbitMediaLimits();
++  if (limits.empty())
++    return snapshot;
++  OrbitMediaDeviceEnumeration limited = snapshot;
++  const auto truncate = [](blink::WebMediaDeviceInfoArray& devices, int limit) {
++    if (limit < 0 || limit >= static_cast<int>(devices.size()))
++      return;
++    devices.erase(devices.begin() + limit, devices.end());
++  };
++  truncate(limited[static_cast<size_t>(MediaDeviceType::kMediaAudioInput)],
++           limits.audio_input);
++  truncate(limited[static_cast<size_t>(MediaDeviceType::kMediaAudioOutput)],
++           limits.audio_output);
++  truncate(limited[static_cast<size_t>(MediaDeviceType::kMediaVideoInput)],
++           limits.video_input);
++
++  // Orbit: audio devices above the host count are synthesized as duplicates of
++  // an existing one; the capture path maps the synthetic id back to the base.
++  const auto duplicate = [](blink::WebMediaDeviceInfoArray& devices, int limit,
++                            const char* suffix) {
++    if (limit <= static_cast<int>(devices.size()) || devices.empty())
++      return;
++    const blink::WebMediaDeviceInfo base_device = devices.front();
++    for (int index = static_cast<int>(devices.size()); index < limit; ++index) {
++      blink::WebMediaDeviceInfo copy = base_device;
++      copy.device_id = base_device.device_id + suffix + std::to_string(index);
++      devices.push_back(std::move(copy));
++    }
++  };
++  duplicate(limited[static_cast<size_t>(MediaDeviceType::kMediaAudioInput)],
++            limits.audio_input, "#orbit-audio-in-");
++  duplicate(limited[static_cast<size_t>(MediaDeviceType::kMediaAudioOutput)],
++            limits.audio_output, "#orbit-audio-out-");
++  return limited;
++}
++
++}  // namespace
++
+ void MediaDevicesManager::ProcessClientRequests() {
+   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M155);
+   // Populate the group ID field for video devices using a heuristic that looks
+@@ -1647,7 +1737,8 @@
+ 
+   std::erase_if(client_requests_, [this](EnumerationRequest& request) {
+     if (IsEnumerationRequestReady(request)) {
+-      std::move(request.callback).Run(current_snapshot_);
++      std::move(request.callback)
++          .Run(ApplyOrbitMediaLimits(current_snapshot_));
+       return true;
+     }
+     return false;
+--- a/content/browser/renderer_host/media/audio_input_device_manager.cc
++++ b/content/browser/renderer_host/media/audio_input_device_manager.cc
+@@ -28,6 +28,17 @@
+ 
+ namespace {
+ 
++// Orbit: synthetic audio devices carry a suffix; the base id is what the audio
++// system actually knows about.
++std::string OrbitAudioBaseDeviceId(const std::string& device_id) {
++  const size_t position = device_id.find("#orbit-audio-");
++  return position == std::string::npos ? device_id : device_id.substr(0, position);
++}
++
++}  // namespace
++
++namespace {
++
+ void SendAudioLogMessage(const std::string& message) {
+   MediaStreamManager::SendMessageToNativeLog("AIDM::" + message);
+ }
+@@ -110,6 +121,9 @@
+   // Generate a new id for this device.
+   auto session_id = base::UnguessableToken::Create();
+   SendAudioLogMessage(GetOpenLogString(session_id, device));
++  // Orbit: a synthetic audio device is a duplicate of a real one, so the
++  // base id is what the audio system can actually open.
++  const std::string orbit_device_id = OrbitAudioBaseDeviceId(device.id);
+   pending_open_sessions_.insert(session_id);
+ 
+   // base::Unretained(this) is safe, because AudioInputDeviceManager is
+@@ -117,7 +131,8 @@
+   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+           switches::kUseFakeDeviceForMediaStream)) {
+     audio_system_->GetAssociatedOutputDeviceID(
+-        device.id, base::BindOnce(&AudioInputDeviceManager::OpenedOnIOThread,
++        orbit_device_id,
++        base::BindOnce(&AudioInputDeviceManager::OpenedOnIOThread,
+                                   base::Unretained(this), session_id, device,
+                                   std::optional<media::AudioParameters>()));
+   } else {
+@@ -133,7 +148,8 @@
+     // devices.
+ 
+     audio_system_->GetInputDeviceInfo(
+-        device.id, base::BindOnce(&AudioInputDeviceManager::OpenedOnIOThread,
++        orbit_device_id,
++        base::BindOnce(&AudioInputDeviceManager::OpenedOnIOThread,
+                                   base::Unretained(this), session_id, device));
+   }
+ 

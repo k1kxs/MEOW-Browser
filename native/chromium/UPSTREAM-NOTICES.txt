@@ -1,0 +1,587 @@
+Original source-file notices for the Chromium patch contexts.
+Original upstream file headers remain unchanged by the patch.
+
+third_party/blink/renderer/core/dom/element.cc
+
+/*
+ * Copyright (C) 1999 Lars Knoll (knoll@kde.org)
+ *           (C) 1999 Antti Koivisto (koivisto@kde.org)
+ *           (C) 2001 Peter Kelly (pmk@post.com)
+ *           (C) 2001 Dirk Mueller (mueller@kde.org)
+ *           (C) 2007 David Smith (catfish.man@gmail.com)
+ * Copyright (C) 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2012, 2013 Apple Inc.
+ * All rights reserved.
+ *           (C) 2007 Eric Seidel (eric@webkit.org)
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Library General Public
+ * License as published by the Free Software Foundation; either
+ * version 2 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Library General Public License for more details.
+ *
+ * You should have received a copy of the GNU Library General Public License
+ * along with this library; see the file COPYING.LIB.  If not, write to
+ * the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor,
+ * Boston, MA 02110-1301, USA.
+ */
+
+
+
+third_party/blink/renderer/core/dom/range.cc
+
+/*
+ * (C) 1999 Lars Knoll (knoll@kde.org)
+ * (C) 2000 Gunnstein Lye (gunnstein@netcom.no)
+ * (C) 2000 Frederik Holljen (frederik.holljen@hig.no)
+ * (C) 2001 Peter Kelly (pmk@post.com)
+ * Copyright (C) 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011 Apple Inc. All
+ * rights reserved.
+ * Copyright (C) 2011 Motorola Mobility. All rights reserved.
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Library General Public
+ * License as published by the Free Software Foundation; either
+ * version 2 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Library General Public License for more details.
+ *
+ * You should have received a copy of the GNU Library General Public License
+ * along with this library; see the file COPYING.LIB.  If not, write to
+ * the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor,
+ * Boston, MA 02110-1301, USA.
+ */
+
+
+
+third_party/blink/renderer/modules/webaudio/base_audio_context.cc
+
+/*
+ * Copyright (C) 2010, Google Inc. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1.  Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2.  Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS'' AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+ * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+ * DAMAGE.
+ */
+
+
+
+third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h
+
+/*
+ * Copyright (C) 2009 Apple Inc. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE COMPUTER, INC. ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL APPLE COMPUTER, INC. OR
+ * CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+ * EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+ * PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+ * PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+ * OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+#ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_WEBGL_WEBGL_RENDERING_CONTEXT_BASE_H_
+#define THIRD_PARTY_BLINK_RENDERER_MODULES_WEBGL_WEBGL_RENDERING_CONTEXT_BASE_H_
+
+
+
+third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+
+/*
+ * Copyright (C) 2009 Apple Inc. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE COMPUTER, INC. ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL APPLE COMPUTER, INC. OR
+ * CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+ * EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+ * PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+ * PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+ * OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+
+
+third_party/blink/renderer/modules/webgl/webgl2_rendering_context_base.cc
+
+// Copyright 2015 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+
+
+third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+
+// Copyright 2016 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+
+
+third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
+
+/*
+ * Copyright (C) 2004, 2006, 2007 Apple Inc. All rights reserved.
+ * Copyright (C) 2007 Alp Toker <alp@atoker.com>
+ * Copyright (C) 2010 Torch Mobile (Beijing) Co. Ltd. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE COMPUTER, INC. ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL APPLE COMPUTER, INC. OR
+ * CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+ * EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+ * PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+ * PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+ * OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+
+
+third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
+
+// Copyright 2015 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+
+
+third_party/blink/renderer/platform/BUILD.gn
+
+# Copyright 2014 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//base/trace_event/tracing.gni")
+import("//build/buildflag_header.gni")
+import("//build/compiled_action.gni")
+import("//build/config/compiler/compiler.gni")
+import("//build/config/ui.gni")
+import("//build/nocompile.gni")
+import("//media/media_options.gni")
+import("//testing/libfuzzer/fuzzer_test.gni")
+import("//testing/test.gni")
+import("//third_party/blink/renderer/platform/blink_fuzzer_test.gni")
+if (is_android) {
+  import("//build/config/android/rules.gni")
+}
+import("//third_party/blink/public/public_features.gni")
+import("//third_party/blink/renderer/build/scripts/scripts.gni")
+import("//third_party/blink/renderer/config.gni")
+import("//third_party/blink/renderer/platform/platform_generated.gni")
+import("//third_party/jinja2/jinja2.gni")
+import("//third_party/libgav1/options.gni")
+import("//third_party/webrtc/webrtc.gni")
+import("//ui/gl/features.gni")
+import("//v8/gni/v8.gni")
+
+if (is_ios) {
+  import("//build/config/ios/bundle_data_from_filelist.gni")
+}
+
+# Most targets in this file are private actions so use that as the default.
+visibility = [
+  ":*",
+  "//:gn_all",
+  "//third_party/blink/public:all_blink",
+  "//third_party/blink/renderer/platform/heap:test_support",
+]
+
+blink_platform_avx_files = [
+  "audio/cpu/x86/vector_math_avx.cc",
+  "audio/cpu/x86/vector_math_avx.h",
+]
+
+make_names("font_family_names") {
+  in_files = [ "fonts/font_family_names.json5" ]
+  output_dir = blink_platform_output_dir
+}
+
+blink_python_runner("runtime_enabled_features") {
+  script = "../build/scripts/make_runtime_features.py"
+
+  runtime_enabled_features_json5 = "runtime_enabled_features.json5"
+  inputs = scripts_for_json5_files + [
+             runtime_enabled_features_json5,
+             "runtime_enabled_features.override.json5",
+             "../build/scripts/make_runtime_features_utilities.py",
+             "../build/scripts/templates/runtime_enabled_features.cc.tmpl",
+             "../build/scripts/templates/runtime_enabled_features.h.tmpl",
+             "../build/scripts/templates/runtime_enabled_features_test_helpers.h.tmpl",
+             "../build/scripts/templates/web_runtime_features_base.cc.tmpl",
+           ]
+
+  build_scripts_output_dir = "$blink_platform_output_dir/../build/scripts"
+  outputs = [
+    "$blink_platform_output_dir/exported/web_runtime_features_base.cc",
+    "$blink_platform_output_dir/runtime_enabled_features.cc",
+    "$blink_platform_output_dir/runtime_enabled_features.h",
+    "$blink_platform_output_dir/testing/runtime_enabled_features_test_helpers.h",
+    "$build_scripts_output_dir/runtime_enabled_features.pickle",
+  ]
+
+  args = [
+    rebase_path(runtime_enabled_features_json5, root_build_dir),
+    "--output_dir",
+    rebase_path(blink_platform_output_dir, root_build_dir),
+  ]
+
+  visibility += [
+    "//third_party/blink/renderer/bindings/core:interfaces_info_core",
+    "//third_party/blink/renderer/bindings/modules:interfaces_info_modules",
+  ]
+}
+
+blink_python_runner("runtime_feature_state_override_context") {
+  script = "../build/scripts/make_runtime_feature_state_override_context.py"
+
+  inputs = scripts_for_json5_files + [
+             "../build/scripts/make_runtime_features_utilities.py",
+             "../build/scripts/make_runtime_features.py",
+             "runtime_enabled_features.json5",
+             "runtime_enabled_features.override.json5",
+             "../build/scripts/templates/runtime_feature_state_override_context.h.tmpl",
+             "../build/scripts/templates/runtime_feature_state_override_context.cc.tmpl",
+           ]
+  outputs = [
+    "$blink_platform_output_dir/runtime_feature_state/runtime_feature_state_override_context.cc",
+    "$blink_platform_output_dir/runtime_feature_state/runtime_feature_state_override_context.h",
+  ]
+
+  args = [
+    rebase_path("runtime_enabled_features.json5", root_build_dir),
+    "--output_dir",
+    rebase_path("$blink_platform_output_dir/runtime_feature_state",
+                root_build_dir),
+  ]
+}
+
+blink_python_runner("color_data") {
+  script = "../build/scripts/gperf.py"
+  sources = [ gperf_exe ]
+
+  color_data_gperf = "color_data.gperf"
+  inputs = [
+             "../build/scripts/template_expander.py",
+             color_data_gperf,
+           ] + jinja2_sources
+
+  output_file = "$blink_platform_output_dir/color_data.cc"
+  outputs = [ output_file ]
+
+  args = [
+    rebase_path(gperf_exe, root_build_dir),
+    "--key-positions=*",
+    "-D",
+    "-s",
+    "2",
+    rebase_path(color_data_gperf, root_build_dir),
+    "--output-file=" + rebase_path(output_file, root_build_dir),
+  ]
+}
+
+compiled_action("character_data") {
+  tool = ":character_data_generator"
+  inputs = [ "$root_build_dir/icudtl.dat" ]
+  outputs = [
+    "$blink_platform_output_dir/character_property_data.cc",
+    "$blink_platform_output_dir/text/break_iterator_data_inline_header.h",
+  ]
+  args = rebase_path(outputs, root_build_dir)
+  deps = [ "//third_party/icu:copy_icudata($default_toolchain)" ]
+}
+
+executable("character_data_generator") {
+  sources = [
+    "text/character_property.h",
+    "text/character_property_data.h",
+    "text/character_property_data_generator.cc",
+    "text/east_asian_spacing_type.h",
+    "text/han_kerning_char_type.h",
+    "wtf/text/character_names.h",
+    "wtf/text/wtf_uchar.h",
+  ]
+  configs += [ "//third_party/blink/renderer:config" ]
+  deps = [
+    # Default manifest on Windows(a no-op elsewhere).
+    "//base",
+    "//build/win:default_exe_manifest",
+    "//third_party/icu",
+  ]
+
+  # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
+  # enable the diagnostic by removing this line.
+  configs += [ "//build/config/compiler:no_exit_time_destructors" ]
+}
+
+# This isn't strictly necessary since we can just add the deps to "platform",
+# but it helps to have the targets match the GYP build.
+group("make_platform_generated") {
+  visibility = []  # Allow re-assignment of list.
+  visibility = [
+    "//third_party/blink/public:blink_headers",
+    "//third_party/blink/renderer/*",
+  ]
+  public_deps = [
+    ":bindings_buildflags",
+    ":color_data",
+    ":font_family_names",
+    ":runtime_enabled_features",
+    ":runtime_feature_state_override_context",
+    "//third_party/blink/public:buildflags",
+    "//third_party/blink/public/common:buildflags",
+    "//third_party/blink/renderer/platform/heap:blink_heap_buildflags",
+    "//third_party/blink/renderer/platform/network:make_generated",
+  ]
+}
+
+source_set("character_property_data") {
+  public = []
+  sources =
+      get_target_outputs(":character_data") + [ "text/text_break_iterator.cc" ]
+  configs += [
+    ":blink_platform_pch",
+    ":blink_platform_config",
+    ":blink_platform_implementation",
+    "//third_party/blink/renderer:non_test_config",
+  ]
+  deps = [
+    ":blink_platform_public_deps",
+    ":character_data",
+    ":platform_export",
+    "//third_party/blink/renderer/platform/heap",
+    "//third_party/blink/renderer/platform/instrumentation",
+    "//third_party/harfbuzz",
+    "//third_party/icu",
+  ]
+}
+
+source_set("font_rust_headers") {
+  visibility += [ "//third_party/blink/renderer/core:*" ]
+  public = [
+    "fonts/ift/ift_patcher.h",
+    "fonts/opentype/font_format_check.h",
+  ]
+  configs += [
+    ":blink_platform_pch",
+    ":blink_platform_config",
+    ":blink_platform_implementation",
+    "//third_party/blink/renderer:non_test_config",
+  ]
+  public_deps = [
+    ":platform_export",
+    "fonts:font_format_bindings",
+    "fonts:ift_patcher_bindings",
+    "//base",
+    "//build/rust/crubit",
+    "//skia",
+    "//third_party/blink/renderer/platform/wtf",
+  ]
+}
+
+source_set("font_rust_support") {
+  public = []
+  sources = [
+    "fonts/font_custom_platform_data.cc",
+    "fonts/ift/ift_patcher.cc",
+    "fonts/opentype/font_format_check.cc",
+    "fonts/web_font_decoder.cc",
+    "fonts/web_font_typeface_factory.cc",
+  ]
+  configs += [
+    ":blink_platform_pch",
+    ":blink_platform_config",
+    ":blink_platform_implementation",
+    "//third_party/blink/renderer:non_test_config",
+  ]
+  deps = [
+    ":blink_platform_public_deps",
+    ":font_rust_headers",
+    ":platform_export",
+    "//third_party/blink/renderer/platform/heap",
+    "//third_party/blink/renderer/platform/instrumentation",
+    "//third_party/blink/renderer/platform/loader",
+    "//third_party/blink/renderer/platform/network",
+    "//third_party/blink/renderer/platform/scheduler",
+    "//third_party/harfbuzz",
+    "//third_party/icu",
+  ]
+}
+
+rust_static_library("rustfft_ffi") {
+  allow_unsafe = true  # Needed for FFI that underpins the `cxx` crate.
+  crate_root = "audio/rustfft_ffi.rs"
+  sources = [ crate_root ]
+  cxx_bindings = [ crate_root ]
+  deps = [ "//third_party/rust/rustfft/v6:lib" ]
+}
+
+rust_static_library("rustfft_ffi_unittests") {
+  testonly = true
+  is_gtest_unittests = true
+  crate_root = "audio/rustfft_ffi_unittest.rs"
+  sources = [ crate_root ]
+  deps = [
+    ":rustfft_ffi",
+    "//testing/rust_gtest_interop",
+    "//third_party/rust/rustfft/v6:lib",
+  ]
+}
+
+import("//build/config/pch.gni")
+
+config("blink_platform_config") {
+  visibility = []
+  visibility = [ "./*" ]
+  configs = [
+    "//third_party/blink/renderer:config",
+    "//third_party/blink/renderer:inside_blink",
+  ]
+}
+
+# Deps and configs required to include platform headers. Applied to all
+# platform constituent targets and exported to dependents.
+group("blink_platform_public_deps") {
+  visibility = []  # Allow re-assignment of list.
+  visibility = [ "//third_party/blink/renderer/platform/*" ]
+  public_deps = [
+    ":make_platform_generated",
+    "//base",
+    "//cc",
+    "//cc/animation",
+    "//cc/paint",
+    "//gpu/command_buffer/client",
+    "//gpu/command_buffer/client:gles2_interface",
+    "//gpu/command_buffer/common",
+    "//gpu/command_buffer/common:gles2_utils",
+    "//net",
+    "//services/device/public/mojom:generic_sensor_blink",
+    "//services/device/public/mojom:mojom_blink",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+    "//services/network/public/mojom:mojom_blink",
+    "//services/resource_coordinator/public/mojom:mojom_blink",
+    "//services/service_manager/public/mojom:mojom_blink",
+    "//skia",
+    "//third_party:jpeg",
+    "//third_party/blink/public:blink_headers",
+    "//third_party/blink/public/common",
+    "//third_party/blink/public/common:buildflags",
+    "//third_party/blink/public/common:font_enumeration_table_proto",
+    "//third_party/blink/public/mojom:mojom_platform_blink",
+    "//third_party/blink/public/mojom:web_bluetooth_mojo_bindings_blink",
+    "//third_party/blink/renderer/platform/network:make_generated",
+    "//third_party/blink/renderer/platform/wtf",
+    "//third_party/boringssl",
+    "//third_party/libwebp",
+    "//third_party/ots",
+    "//third_party/woff2:woff2_dec",
+    "//ui/gfx/animation/keyframe",
+    "//url",
+    "//v8",
+  ]
+  public_configs = [ "//third_party/blink/renderer:features" ]
+
+  if (is_android || is_win) {
+    public_deps +=
+        [ "//third_party/blink/public/common:font_unique_name_table_proto" ]
+  }
+}
+
+declare_args() {
+  runtime_call_stats_count_everything = false
+
+  # Enable TRACE_EVENT instrumentation for Blink bindings.
+  # Disabled by default as it increases binary size.
+  enable_blink_bindings_tracing = extended_tracing_enabled
+}
+
+# ZSTD compression is available on Fuchsia (crbug.com/534838085) but disable in
+# Blink to disable features that depend on it.
+has_zstd_compression = !is_fuchsia
+
+buildflag_header("bindings_buildflags") {
+  header = "buildflags.h"
+  header_dir = "third_party/blink/renderer/platform/bindings"
+
+  flags = [
+    "RCS_COUNT_EVERYTHING=$runtime_call_stats_count_everything",
+    "BLINK_BINDINGS_TRACE_ENABLED=$enable_blink_bindings_tracing",
+    "HAS_ZSTD_COMPRESSION=$has_zstd_compression",
+  ]
+}
+
+config("blink_platform_implementation") {
+  visibility = []
+  visibility = [ "./*" ]
+
+  defines = [ "BLINK_PLATFORM_IMPLEMENTATION=1" ]
+}
+
+config("blink_platform_pch") {
+  visibility = []
+  visibility = [ "./*" ]
+  if (enable_precompiled_headers) {
+    if (is_win) {
+      # This is a string rather than a file GN knows about. It has to match
+      # exactly what's in the /FI flag below, and what might appear in the
+      # source code in quotes for an 

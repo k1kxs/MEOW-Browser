@@ -1,0 +1,109 @@
+--- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+@@ -44,6 +44,10 @@
+ #include "base/numerics/checked_math.h"
+ #include "base/strings/stringprintf.h"
+ #include "base/synchronization/lock.h"
++
++#include "base/command_line.h"
++#include "base/environment.h"
++#include "base/json/json_reader.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/trace_event/memory_dump_manager.h"
+ #include "base/trace_event/trace_event.h"
+@@ -203,6 +207,54 @@
+ 
+ namespace blink {
+ 
++namespace {
++
++// Orbit: capability numbers the profile declares for its GPU. Zero keeps the
++// host value. The values arrive through the renderer switch, with the browser
++// environment as a fallback for unsandboxed starts.
++struct OrbitWebglLimits {
++  int max_texture_size = 0;
++  int max_renderbuffer_size = 0;
++  int max_cube_map_texture_size = 0;
++};
++
++const OrbitWebglLimits& GetOrbitWebglLimits() {
++  static const OrbitWebglLimits limits = [] {
++    OrbitWebglLimits result;
++    std::string raw;
++    const base::CommandLine* command_line =
++        base::CommandLine::ForCurrentProcess();
++    if (command_line && command_line->HasSwitch("orbit-webgl-limits"))
++      raw = command_line->GetSwitchValueASCII("orbit-webgl-limits");
++    if (raw.empty()) {
++      auto environment = base::Environment::Create();
++      auto value = environment->GetVar("ORBIT_CHROMIUM_WEBGL_LIMITS");
++      if (value && !value->empty())
++        raw = *value;
++    }
++    if (raw.empty() || raw.size() > 256)
++      return result;
++    auto parsed = base::JSONReader::Read(raw, base::JSON_PARSE_RFC);
++    if (!parsed || !parsed->is_dict())
++      return result;
++    const auto& values = parsed->GetDict();
++    const auto read = [&values](const char* name, int minimum, int maximum) {
++      auto value = values.FindInt(name);
++      if (!value || *value < minimum || *value > maximum)
++        return 0;
++      return *value;
++    };
++    result.max_texture_size = read("maxTextureSize", 4096, 32768);
++    result.max_renderbuffer_size = read("maxRenderbufferSize", 4096, 32768);
++    result.max_cube_map_texture_size = read("maxCubeMapTextureSize", 2048, 16384);
++    return result;
++  }();
++  return limits;
++}
++
++}  // namespace
++
++
+ bool WebGLRenderingContextBase::webgl_context_limits_initialized_ = false;
+ unsigned WebGLRenderingContextBase::max_active_webgl_contexts_ = 0;
+ unsigned WebGLRenderingContextBase::max_active_webgl_contexts_on_worker_ = 0;
+@@ -4113,14 +4165,23 @@
+     case GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS:
+       return GetIntParameter(script_state, pname);
+     case GL_MAX_CUBE_MAP_TEXTURE_SIZE:
++      if (GetOrbitWebglLimits().max_cube_map_texture_size > 0)
++        return WebGLAny(script_state,
++                        GetOrbitWebglLimits().max_cube_map_texture_size);
+       return GetIntParameter(script_state, pname);
+     case GL_MAX_FRAGMENT_UNIFORM_VECTORS:
+       return GetIntParameter(script_state, pname);
+     case GL_MAX_RENDERBUFFER_SIZE:
++      if (GetOrbitWebglLimits().max_renderbuffer_size > 0)
++        return WebGLAny(script_state,
++                        GetOrbitWebglLimits().max_renderbuffer_size);
+       return GetIntParameter(script_state, pname);
+     case GL_MAX_TEXTURE_IMAGE_UNITS:
+       return GetIntParameter(script_state, pname);
+     case GL_MAX_TEXTURE_SIZE:
++      if (GetOrbitWebglLimits().max_texture_size > 0)
++        return WebGLAny(script_state,
++                        GetOrbitWebglLimits().max_texture_size);
+       return GetIntParameter(script_state, pname);
+     case GL_MAX_VARYING_VECTORS:
+       return GetIntParameter(script_state, pname);
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -3819,6 +3819,14 @@
+       command_line->AppendSwitchASCII("orbit-profile-fonts",
+                                       *orbit_fonts);
+     }
++    // Orbit: capability numbers the profile declares for its GPU.
++    auto orbit_limits = orbit_environment->GetVar(
++        "ORBIT_CHROMIUM_WEBGL_LIMITS");
++    if (orbit_limits && !orbit_limits->empty() &&
++        orbit_limits->size() <= 256) {
++      command_line->AppendSwitchASCII("orbit-webgl-limits",
++                                      *orbit_limits);
++    }
+   }
+ 
+   if (ShouldSendGpuChannelEarly()) {

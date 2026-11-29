@@ -1,0 +1,96 @@
+--- a/third_party/blink/public/common/BUILD.gn
++++ b/third_party/blink/public/common/BUILD.gn
+@@ -142,6 +142,7 @@
+     "css/scripting.h",
+     "custom_handlers/protocol_handler_utils.h",
+     "device_memory/approximated_device_memory.h",
++    "orbit_device_identity.h",
+     "dom/dom_node_id.h",
+     "dom_storage/session_storage_namespace_id.h",
+     "features.h",
+--- a/third_party/blink/common/device_memory/approximated_device_memory.cc
++++ b/third_party/blink/common/device_memory/approximated_device_memory.cc
+@@ -9,6 +9,7 @@
+ #include "base/feature_list.h"
+ #include "base/system/sys_info.h"
+ #include "third_party/blink/public/common/features.h"
++#include "third_party/blink/public/common/orbit_device_identity.h"
+ 
+ namespace blink {
+ 
+@@ -27,7 +28,8 @@
+ 
+ // static
+ float ApproximatedDeviceMemory::GetApproximatedDeviceMemory() {
+-  return approximated_device_memory_gb_;
++  return orbit_chromium::GetDeviceIdentity().device_memory_gb.value_or(
++      approximated_device_memory_gb_);
+ }
+ 
+ // static
+--- a/third_party/blink/renderer/core/frame/navigator_concurrent_hardware.cc
++++ b/third_party/blink/renderer/core/frame/navigator_concurrent_hardware.cc
+@@ -5,11 +5,13 @@
+ #include "third_party/blink/renderer/core/frame/navigator_concurrent_hardware.h"
+ 
+ #include "base/system/sys_info.h"
++#include "third_party/blink/public/common/orbit_device_identity.h"
+ 
+ namespace blink {
+ 
+ unsigned NavigatorConcurrentHardware::hardwareConcurrency() const {
+-  return static_cast<unsigned>(base::SysInfo::NumberOfProcessors());
++  return orbit_chromium::GetDeviceIdentity().hardware_concurrency.value_or(
++      static_cast<unsigned>(base::SysInfo::NumberOfProcessors()));
+ }
+ 
+ }  // namespace blink
+--- /dev/null
++++ b/third_party/blink/public/common/orbit_device_identity.h
+@@ -0,0 +1,46 @@
++// Copyright 2026 Orbit contributors. Independent Chromium integration.
++#ifndef THIRD_PARTY_BLINK_PUBLIC_COMMON_ORBIT_DEVICE_IDENTITY_H_
++#define THIRD_PARTY_BLINK_PUBLIC_COMMON_ORBIT_DEVICE_IDENTITY_H_
++
++#include <optional>
++
++#include "base/check.h"
++#include "base/check_op.h"
++#include "base/environment.h"
++#include "base/json/json_reader.h"
++
++namespace orbit_chromium {
++
++struct DeviceIdentity {
++  std::optional<unsigned> hardware_concurrency;
++  std::optional<float> device_memory_gb;
++};
++
++inline DeviceIdentity ReadDeviceIdentity() {
++  auto environment = base::Environment::Create();
++  auto raw = environment->GetVar("ORBIT_CHROMIUM_DEVICE_IDENTITY");
++  if (!raw)
++    return {};
++  CHECK_LE(raw->size(), 1024u);
++  auto parsed = base::JSONReader::Read(*raw, base::JSON_PARSE_RFC);
++  CHECK(parsed && parsed->is_dict());
++  const auto& fields = parsed->GetDict();
++  const auto cpu = fields.FindInt("hardwareConcurrency");
++  const auto memory = fields.FindInt("deviceMemoryGb");
++  CHECK_EQ(fields.size(), 2u);
++  CHECK(cpu && memory);
++  CHECK_GE(*cpu, 1);
++  CHECK_LE(*cpu, 256);
++  CHECK(*memory == 2 || *memory == 4 || *memory == 8 ||
++        *memory == 16 || *memory == 32);
++  return {static_cast<unsigned>(*cpu), static_cast<float>(*memory)};
++}
++
++inline const DeviceIdentity& GetDeviceIdentity() {
++  static const DeviceIdentity identity = ReadDeviceIdentity();
++  return identity;
++}
++
++}  // namespace orbit_chromium
++
++#endif  // THIRD_PARTY_BLINK_PUBLIC_COMMON_ORBIT_DEVICE_IDENTITY_H_

@@ -1,0 +1,132 @@
+diff --git a/third_party/blink/public/common/orbit_device_identity.h b/third_party/blink/public/common/orbit_device_identity.h
+--- a/third_party/blink/public/common/orbit_device_identity.h
++++ b/third_party/blink/public/common/orbit_device_identity.h
+@@ -3,9 +3,11 @@
+ #define THIRD_PARTY_BLINK_PUBLIC_COMMON_ORBIT_DEVICE_IDENTITY_H_
+ 
+ #include <optional>
++#include <string>
+ 
+ #include "base/check.h"
+ #include "base/check_op.h"
++#include "base/command_line.h"
+ #include "base/environment.h"
+ #include "base/json/json_reader.h"
+ 
+@@ -16,9 +18,23 @@
+   std::optional<float> device_memory_gb;
+ };
+ 
++inline constexpr char kProfileDeviceSwitch[] = "orbit-profile-device";
++inline constexpr char kProfileIdentitySwitch[] = "orbit-profile-identity";
++inline constexpr char kProfileTimeZoneSwitch[] = "orbit-profile-timezone";
++
++inline std::optional<std::string> ReadProfileSetting(
++    base::cstring_view variable_name, const char* switch_name) {
++  if (base::CommandLine::InitializedForCurrentProcess()) {
++    const auto* command_line = base::CommandLine::ForCurrentProcess();
++    if (command_line->HasSwitch(switch_name))
++      return command_line->GetSwitchValueASCII(switch_name);
++  }
++  return base::Environment::Create()->GetVar(variable_name);
++}
++
+ inline DeviceIdentity ReadDeviceIdentity() {
+-  auto environment = base::Environment::Create();
+-  auto raw = environment->GetVar("ORBIT_CHROMIUM_DEVICE_IDENTITY");
++  auto raw = ReadProfileSetting("ORBIT_CHROMIUM_DEVICE_IDENTITY",
++                                kProfileDeviceSwitch);
+   if (!raw)
+     return {};
+   CHECK_LE(raw->size(), 1024u);
+diff --git a/third_party/blink/renderer/platform/orbit_identity.h b/third_party/blink/renderer/platform/orbit_identity.h
+--- a/third_party/blink/renderer/platform/orbit_identity.h
++++ b/third_party/blink/renderer/platform/orbit_identity.h
+@@ -7,8 +7,8 @@
+ 
+ #include "base/check.h"
+ #include "base/check_op.h"
+-#include "base/environment.h"
+ #include "base/json/json_reader.h"
++#include "third_party/blink/public/common/orbit_device_identity.h"
+ #include "third_party/blink/renderer/platform/orbit_numeric_transforms.h"
+ #include "ui/gfx/geometry/rect_f.h"
+ 
+@@ -29,8 +29,8 @@
+ };
+ 
+ inline IdentityConfig ReadIdentityConfig() {
+-  auto environment = base::Environment::Create();
+-  auto raw = environment->GetVar("ORBIT_CHROMIUM_IDENTITY");
++  auto raw = ReadProfileSetting("ORBIT_CHROMIUM_IDENTITY",
++                                kProfileIdentitySwitch);
+   if (!raw.has_value())
+     return {};
+   CHECK_LE(raw->size(), 4096u);
+diff --git a/third_party/blink/renderer/core/timezone/timezone_controller.cc b/third_party/blink/renderer/core/timezone/timezone_controller.cc
+--- a/third_party/blink/renderer/core/timezone/timezone_controller.cc
++++ b/third_party/blink/renderer/core/timezone/timezone_controller.cc
+@@ -5,12 +5,12 @@
+ #include "third_party/blink/renderer/core/timezone/timezone_controller.h"
+ 
+ #include "base/command_line.h"
+-#include "base/environment.h"
+ #include "base/feature_list.h"
+ #include "base/strings/string_util.h"
+ #include "mojo/public/cpp/bindings/pending_remote.h"
+ #include "mojo/public/cpp/bindings/remote.h"
+ #include "third_party/blink/public/common/features.h"
++#include "third_party/blink/public/common/orbit_device_identity.h"
+ #include "third_party/blink/public/common/switches.h"
+ #include "third_party/blink/public/common/thread_safe_browser_interface_broker_proxy.h"
+ #include "third_party/blink/public/platform/platform.h"
+@@ -109,8 +109,8 @@
+ void TimeZoneController::Init() {
+   // Keep the profile time zone in every renderer, including site-isolated
+   // frames that do not share the top-level page's DevTools session.
+-  const auto orbit_zone =
+-      base::Environment::Create()->GetVar("ORBIT_CHROMIUM_TIMEZONE");
++  const auto orbit_zone = orbit_chromium::ReadProfileSetting(
++      "ORBIT_CHROMIUM_TIMEZONE", orbit_chromium::kProfileTimeZoneSwitch);
+   if (orbit_zone && !orbit_zone->empty() && base::IsStringASCII(*orbit_zone)) {
+     const String timezone_id = String::FromUtf8(*orbit_zone);
+     if (SetIcuTimeZoneAndNotifyV8(timezone_id)) {
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -442,6 +442,7 @@
+ #include "services/network/public/mojom/websocket.mojom.h"
+ #include "third_party/blink/public/common/chrome_debug_urls.h"
+ #include "third_party/blink/public/common/features.h"
++#include "third_party/blink/public/common/orbit_device_identity.h"
+ #include "third_party/blink/public/common/loader/url_loader_throttle.h"
+ #include "third_party/blink/public/common/mime_util/mime_util.h"
+ #include "third_party/blink/public/common/navigation/navigation_policy.h"
+@@ -3137,6 +3138,27 @@
+   };
+   command_line->CopySwitchesFrom(browser_command_line, kCommonSwitchNames);
+ 
++  // The sandbox deliberately filters the child environment. Forward only
++  // the three non-secret profile settings to renderer processes.
++  if (process_type == switches::kRendererProcess) {
++    static constexpr struct {
++      base::cstring_view variable_name;
++      const char* switch_name;
++    } kProfileSettings[] = {
++        {"ORBIT_CHROMIUM_IDENTITY", orbit_chromium::kProfileIdentitySwitch},
++        {"ORBIT_CHROMIUM_DEVICE_IDENTITY", orbit_chromium::kProfileDeviceSwitch},
++        {"ORBIT_CHROMIUM_TIMEZONE", orbit_chromium::kProfileTimeZoneSwitch},
++    };
++    for (const auto& setting : kProfileSettings) {
++      auto value = orbit_chromium::ReadProfileSetting(setting.variable_name,
++                                                     setting.switch_name);
++      if (value && !value->empty() && value->size() <= 4096u &&
++          base::IsStringASCII(*value)) {
++        command_line->AppendSwitchASCII(setting.switch_name, *value);
++      }
++    }
++  }
++
+   static const char* const kDinosaurEasterEggSwitches[] = {
+       error_page::switches::kDisableDinosaurEasterEgg,
+       error_page::switches::kEnableDinosaurEasterEggAltGameImages,

@@ -1,0 +1,73 @@
+--- a/content/browser/web_contents/web_contents_impl.cc
++++ b/content/browser/web_contents/web_contents_impl.cc
+@@ -23,6 +23,7 @@
+ #include "base/command_line.h"
+ #include "base/containers/flat_set.h"
+ #include "base/debug/crash_logging.h"
++#include "base/environment.h"
+ #include "base/feature_list.h"
+ #include "base/files/file_path.h"
+ #include "base/functional/bind.h"
+@@ -42,6 +43,7 @@
+ #include "base/observer_list.h"
+ #include "base/process/process.h"
+ #include "base/strings/strcat.h"
++#include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_split.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/stringprintf.h"
+@@ -194,6 +196,7 @@
+ #include "net/http/http_util.h"
+ #include "net/traffic_annotation/network_traffic_annotation.h"
+ #include "partition_alloc/buildflags.h"
++#include "services/device/public/mojom/geoposition.mojom.h"
+ #include "services/device/public/mojom/wake_lock.mojom.h"
+ #include "services/network/public/cpp/features.h"
+ #include "services/network/public/cpp/request_destination.h"
+@@ -6701,7 +6704,11 @@
+ 
+ device::mojom::GeolocationContext* WebContentsImpl::GetGeolocationContext() {
+   OPTIONAL_TRACE_EVENT0("content", "WebContentsImpl::GetGeolocationContext");
+-  if (delegate_) {
++  auto environment = base::Environment::Create();
++  auto latitude_value = environment->GetVar("ORBIT_GEO_LATITUDE");
++  auto longitude_value = environment->GetVar("ORBIT_GEO_LONGITUDE");
++  bool orbit_position = latitude_value || longitude_value;
++  if (delegate_ && !orbit_position) {
+     auto* installed_webapp_context =
+         delegate_->GetInstalledWebappGeolocationContext();
+     if (installed_webapp_context) {
+@@ -6712,6 +6719,33 @@
+   if (!geolocation_context_) {
+     GetDeviceService().BindGeolocationContext(
+         geolocation_context_.BindNewPipeAndPassReceiver());
++    // Orbit selects the coordinates in the browser process before launch.
++    // The override is available to new tabs and frames before any request,
++    // while GeolocationServiceImpl still checks the site's permission.
++    if (orbit_position) {
++      double latitude = 0;
++      double longitude = 0;
++      device::mojom::GeopositionResultPtr result;
++      if (latitude_value && longitude_value &&
++          base::StringToDouble(*latitude_value, &latitude) &&
++          base::StringToDouble(*longitude_value, &longitude) &&
++          std::isfinite(latitude) && std::isfinite(longitude) &&
++          latitude >= -90 && latitude <= 90 &&
++          longitude >= -180 && longitude <= 180) {
++        auto position = device::mojom::Geoposition::New();
++        position->latitude = latitude;
++        position->longitude = longitude;
++        position->accuracy = 50000;
++        position->timestamp = base::Time::Now();
++        result = device::mojom::GeopositionResult::NewPosition(std::move(position));
++      } else {
++        result = device::mojom::GeopositionResult::NewError(
++            device::mojom::GeopositionError::New(
++                device::mojom::GeopositionErrorCode::kPositionUnavailable,
++                "", ""));
++      }
++      geolocation_context_->SetOverride(std::move(result));
++    }
+   }
+   return geolocation_context_.get();
+ }

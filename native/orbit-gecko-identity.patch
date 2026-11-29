@@ -1,0 +1,283 @@
+--- a/dom/base/Element.cpp
++++ b/dom/base/Element.cpp
+@@ -9,6 +9,7 @@
+  */
+ 
+ #include "Element.h"
++#include "OrbitGeometry.hpp"
+ 
+ #include <inttypes.h>
+ 
+@@ -1202,6 +1203,7 @@
+   }
+ 
+   rect->SetLayoutRect(frame->GetBoundingClientRect());
++  orbit::TransformGeometry(*rect);
+   return rect.forget();
+ }
+ 
+@@ -1218,6 +1220,7 @@
+   nsLayoutUtils::GetAllInFlowRects(
+       frame, nsLayoutUtils::GetContainingBlockForClientRect(frame), &builder,
+       nsLayoutUtils::GetAllInFlowRectsFlag::AccountForTransforms);
++  orbit::TransformGeometry(*rectList);
+   return rectList.forget();
+ }
+ 
+--- a/dom/base/AbstractRange.cpp
++++ b/dom/base/AbstractRange.cpp
+@@ -3,6 +3,7 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
+ #include "mozilla/dom/AbstractRange.h"
++#include "OrbitGeometry.hpp"
+ 
+ #include "mozilla/Assertions.h"
+ #include "mozilla/ContentIterator.h"
+@@ -969,6 +970,7 @@
+   nsRect r = accumulator.mResultRect.IsEmpty() ? accumulator.mFirstRect
+                                                : accumulator.mResultRect;
+   rect->SetLayoutRect(r);
++  orbit::TransformGeometry(*rect);
+   return rect.forget();
+ }
+ 
+@@ -1025,6 +1027,7 @@
+       endRef.GetContainer(),
+       *endRef.Offset(RangeBoundary::OffsetFilter::kValidOffsets), aClampToEdge,
+       aFlushLayout);
++  orbit::TransformGeometry(*rectList);
+   return rectList.forget();
+ }
+ 
+--- a/dom/media/webaudio/AudioContext.cpp
++++ b/dom/media/webaudio/AudioContext.cpp
+@@ -3,6 +3,7 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
+ #include "AudioContext.h"
++#include "OrbitIdentityConfig.hpp"
+ 
+ #include "MaskConfig.hpp"
+ #include "AudioBuffer.h"
+@@ -1406,21 +1407,27 @@
+ WebCore::PeriodicWave* BasicWaveFormCache::GetBasicWaveForm(
+     OscillatorType aType) {
+   MOZ_ASSERT(!NS_IsMainThread());
++  const auto& orbitAudio = orbit::AudioConfig();
++  MOZ_RELEASE_ASSERT(orbitAudio.valid, "Invalid Orbit audio configuration");
++  const float orbitRate = orbitAudio.enabled
++      ? static_cast<float>(static_cast<double>(static_cast<float>(mSampleRate)) +
++                           orbitAudio.value)
++      : static_cast<float>(mSampleRate);
+   if (aType == OscillatorType::Sawtooth) {
+     if (!mSawtooth) {
+-      mSawtooth = WebCore::PeriodicWave::createSawtooth(mSampleRate);
++      mSawtooth = WebCore::PeriodicWave::createSawtooth(orbitRate);
+     }
+     return mSawtooth;
+   }
+   if (aType == OscillatorType::Square) {
+     if (!mSquare) {
+-      mSquare = WebCore::PeriodicWave::createSquare(mSampleRate);
++      mSquare = WebCore::PeriodicWave::createSquare(orbitRate);
+     }
+     return mSquare;
+   }
+   if (aType == OscillatorType::Triangle) {
+     if (!mTriangle) {
+-      mTriangle = WebCore::PeriodicWave::createTriangle(mSampleRate);
++      mTriangle = WebCore::PeriodicWave::createTriangle(orbitRate);
+     }
+     return mTriangle;
+   }
+--- a/dom/canvas/ClientWebGLContext.cpp
++++ b/dom/canvas/ClientWebGLContext.cpp
+@@ -3,6 +3,8 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
+ #include "ClientWebGLContext.h"
++#include "NumericTransforms.h"
++#include "OrbitIdentityConfig.hpp"
+ #include "MaskConfig.hpp"
+ #include "WebGLParamsManager.h"
+ #include "mozilla/dom/WorkerPrivate.h"
+@@ -3954,6 +3956,31 @@
+     if (!range) {
+       return;
+     }
++    const auto& orbitConfig = orbit::WebGLConfig();
++    if (!orbitConfig.valid) {
++      EnqueueError(LOCAL_GL_INVALID_OPERATION, "Invalid Orbit WebGL configuration.");
++      return;
++    }
++    const auto type = src.Type();
++    if (orbitConfig.enabled && target == LOCAL_GL_ARRAY_BUFFER &&
++        (type == js::Scalar::Float32 || type == js::Scalar::Float64)) {
++      // Transform an upload copy; never mutate a caller's JS/shared buffer.
++      nsTArray<uint8_t> upload;
++      if (!upload.AppendElements(range->data(), range->size(), fallible)) {
++        EnqueueError(LOCAL_GL_OUT_OF_MEMORY, "Orbit upload copy allocation failed.");
++        return;
++      }
++      const auto element = type == js::Scalar::Float32
++          ? orbit::FloatElement::Float32 : orbit::FloatElement::Float64;
++      if (!orbit::ScaleFloatElements(upload.Elements(), upload.Length(),
++                                     element, orbitConfig.value)) {
++        EnqueueError(LOCAL_GL_INVALID_OPERATION, "Invalid Orbit upload view.");
++        return;
++      }
++      Run<RPROC(BufferData)>(
++          target, Span<const uint8_t>(upload.Elements(), upload.Length()), usage);
++      return;
++    }
+     Run<RPROC(BufferData)>(target, *range, usage);
+   });
+ }
+--- /dev/null
++++ b/camoucfg/NumericTransforms.h
+@@ -0,0 +1,58 @@
++#ifndef ORBIT_NUMERIC_TRANSFORMS_H
++#define ORBIT_NUMERIC_TRANSFORMS_H
++
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
++
++namespace orbit {
++
++enum class FloatElement { Float32, Float64 };
++
++// The caller owns an exclusively writable view. memcpy permits unaligned
++// storage and avoids reinterpreting byte buffers through an aliased pointer.
++inline bool ScaleFloatElements(void* bytes, std::size_t byteLength,
++                               FloatElement type, double factor) {
++  std::size_t elementSize;
++  switch (type) {
++    case FloatElement::Float32: elementSize = sizeof(float); break;
++    case FloatElement::Float64: elementSize = sizeof(double); break;
++    default: return false;
++  }
++  if (byteLength % elementSize || (!bytes && byteLength)) return false;
++  auto* data = static_cast<std::uint8_t*>(bytes);
++  for (std::size_t offset = 0; offset < byteLength; offset += elementSize) {
++    if (type == FloatElement::Float32) {
++      float value;
++      std::memcpy(&value, data + offset, sizeof(value));
++      value = static_cast<float>(static_cast<double>(value) * factor);
++      std::memcpy(data + offset, &value, sizeof(value));
++    } else {
++      double value;
++      std::memcpy(&value, data + offset, sizeof(value));
++      value *= factor;
++      std::memcpy(data + offset, &value, sizeof(value));
++    }
++  }
++  return true;
++}
++
++struct FloatRectangle {
++  float x;
++  float y;
++  float width;
++  float height;
++};
++
++inline FloatRectangle ScaleRectangle(FloatRectangle rect, double factor) {
++  const float scale = static_cast<float>(factor);
++  constexpr float threshold = 0x1p-20f;
++  const float width = rect.width * scale;
++  const float height = rect.height * scale;
++  return {rect.x * scale, rect.y * scale,
++          width > threshold ? width : 0.0f,
++          height > threshold ? height : 0.0f};
++}
++
++}  // namespace orbit
++#endif
+--- /dev/null
++++ b/camoucfg/OrbitIdentityConfig.hpp
+@@ -0,0 +1,50 @@
++#ifndef ORBIT_IDENTITY_CONFIG_HPP
++#define ORBIT_IDENTITY_CONFIG_HPP
++
++#include <cmath>
++#include "MaskConfig.hpp"
++
++namespace orbit {
++
++struct NumericConfig {
++  bool valid;
++  bool enabled;
++  double value;
++};
++
++inline NumericConfig ReadNumericConfig(std::string_view enabledKey,
++                                       std::string_view valueKey,
++                                       double minimum, double maximum) {
++  const auto* enabled = MaskConfig::Find(enabledKey);
++  if (!enabled) return {true, false, 0};
++  if (!enabled->is_boolean()) return {false, false, 0};
++  if (!enabled->get<bool>()) return {true, false, 0};
++  const auto* value = MaskConfig::Find(valueKey);
++  if (!value || !value->is_number()) return {false, true, 0};
++  // get<double> handles unsigned JSON without first narrowing through int64.
++  const double number = value->get<double>();
++  return {std::isfinite(number) && number >= minimum && number <= maximum,
++          true, number};
++}
++
++inline const NumericConfig& GeometryConfig() {
++  static const auto config = ReadNumericConfig(
++      "orbit.geometry.enabled", "orbit.geometry.factor", 0.000001, 4.0);
++  return config;
++}
++
++inline const NumericConfig& WebGLConfig() {
++  static const auto config = ReadNumericConfig(
++      "orbit.webgl.enabled", "orbit.webgl.factor", 0.000001, 4.0);
++  return config;
++}
++
++inline const NumericConfig& AudioConfig() {
++  static const auto config = ReadNumericConfig(
++      "orbit.audio.enabled", "orbit.audio.offset", -100.0, 100.0);
++  return config;
++}
++
++}  // namespace orbit
++
++#endif
+--- /dev/null
++++ b/camoucfg/OrbitGeometry.hpp
+@@ -0,0 +1,30 @@
++#ifndef ORBIT_GEOMETRY_HPP
++#define ORBIT_GEOMETRY_HPP
++
++#include "DOMRect.h"
++#include "NumericTransforms.h"
++#include "OrbitIdentityConfig.hpp"
++#include "mozilla/Assertions.h"
++
++namespace orbit {
++
++inline void TransformGeometry(mozilla::dom::DOMRect& rect) {
++  const auto& config = GeometryConfig();
++  MOZ_RELEASE_ASSERT(config.valid, "Invalid Orbit geometry configuration");
++  if (!config.enabled) return;
++  const auto scaled = ScaleRectangle(
++      {static_cast<float>(rect.X()), static_cast<float>(rect.Y()),
++       static_cast<float>(rect.Width()), static_cast<float>(rect.Height())},
++      config.value);
++  rect.SetRect(scaled.x, scaled.y, scaled.width, scaled.height);
++}
++
++inline void TransformGeometry(mozilla::dom::DOMRectList& list) {
++  for (uint32_t i = 0; i < list.Length(); ++i) {
++    TransformGeometry(*list.Item(i));
++  }
++}
++
++}  // namespace orbit
++
++#endif
